@@ -59,3 +59,29 @@ test('Spanish phonetic callsign recognized from an STT alternative', async ({ pa
     () => window.__opentower.engine.aircraft.find((a) => a.callsign === 'N123AB')?.phase,
   )).toMatch(/taxi/);
 });
+
+test('Spanish STT fallback: intent wins when no callsign in alternatives', async ({ page }) => {
+  await page.goto('/?debug');
+  await page.locator('#live-wx').uncheck();
+  await page.locator('#btn-start').click();
+  await page.waitForFunction(() => Boolean(window.__opentower?.engine));
+
+  await page.evaluate(() => {
+    const e = window.__opentower.engine;
+    e.aircraft = [];
+    e.spawnTimer = 9999;
+    e.spawn('departure', { callsign: 'N123AB', type: 'B738', gate: 'F1' });
+    e.tick(0.2);
+  });
+
+  await page.locator('#btn-mic').click();
+  await page.evaluate(() => {
+    window.__speechInstances[0].emit([
+      'ruede a la pista',
+      'autorizado para despegar',
+    ]);
+  });
+
+  await expect(page.locator('#voice-toast')).toContainText('transcripción más clara');
+  await expect(page.locator('#radio')).toContainText('MIC: autorizado para despegar');
+});
