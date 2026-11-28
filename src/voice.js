@@ -23,9 +23,25 @@ export const SPEECH_ERROR_COPY_ES = {
   aborted: '',
 };
 
-/** BCP 47 language tag used by SpeechRecognition and speechSynthesis. */
-export function speechLang(lang = 'en') {
-  return lang === 'es' ? 'es-ES' : 'en-US';
+/**
+ * BCP 47 language tag used by SpeechRecognition and speechSynthesis.
+ *
+ * Spanish follows the device locale when it is a supported Spanish region,
+ * because es-MX/es-US models transcribe Latin-American mic input noticeably
+ * better than es-ES.
+ */
+export function speechLocale(lang = 'en', browserLang = '') {
+  if (lang !== 'es') return 'en-US';
+  const locale = String(browserLang || '').toLowerCase();
+  const match = /^es-(mx|us|419|ar|cl|co|pe|ve)\b/.exec(locale);
+  if (!match) return 'es-ES';
+  const region = match[1];
+  return region === '419' ? 'es-419' : `es-${region.toUpperCase()}`;
+}
+
+/** Back-compatible helper; callers can now pass the browser locale. */
+export function speechLang(lang = 'en', browserLang = '') {
+  return speechLocale(lang, browserLang);
 }
 
 const NATO_WORDS = {
@@ -35,26 +51,37 @@ const NATO_WORDS = {
   S: 'Sierra', T: 'Tango', U: 'Uniform', V: 'Victor', W: 'Whiskey',
   X: 'Xray', Y: 'Yankee', Z: 'Zulu',
 };
+const NATO_WORDS_ES = {
+  ...NATO_WORDS,
+  A: 'Alfa', E: 'Eco',
+};
 const DIGIT_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+const DIGIT_WORDS_ES = ['Cero', 'Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis', 'Siete', 'Ocho', 'Nueve'];
 
-function spellToken(token) {
+function spellToken(token, lang = 'en') {
+  const letters = lang === 'es' ? NATO_WORDS_ES : NATO_WORDS;
+  const digits = lang === 'es' ? DIGIT_WORDS_ES : DIGIT_WORDS;
   return [...token].map((ch) => {
-    if (ch >= '0' && ch <= '9') return DIGIT_WORDS[Number(ch)];
-    if (ch === '.') return 'Point';
-    return NATO_WORDS[ch] || ch;
+    if (ch >= '0' && ch <= '9') return digits[Number(ch)];
+    if (ch === '.') return lang === 'es' ? 'Punto' : 'Point';
+    return letters[ch] || ch;
   }).join(' ');
 }
 
 /**
  * Make callsigns and numbers speakable before handing text to TTS.
  * N279NJ -> "November Two Seven Nine November Juliett".
+ *
+ * @param {string} text - Pilot readback text.
+ * @param {'en'|'es'} [lang] - Radio language for digit/letter names.
  */
-export function phoneticSpeech(text) {
+export function phoneticSpeech(text, lang = 'en') {
   const source = String(text || '');
   if (!source.trim()) return '';
+  const spell = (token) => spellToken(token, lang);
   return source
-    .replace(/\b(?:N\d{1,4}[A-Z]{0,2}|[A-Z]{2,3}\d{1,4}[A-Z]{0,2})\b/g, (token) => spellToken(token))
-    .replace(/\b\d+(?:\.\d+)?\b/g, (token) => spellToken(token));
+    .replace(/\b(?:N\d{1,4}[A-Z]{0,2}|[A-Z]{2,3}\d{1,4}[A-Z]{0,2})\b/g, spell)
+    .replace(/\b\d+(?:\.\d+)?\b/g, spell);
 }
 
 /** Saved radio language wins; otherwise follow a Spanish browser locale. */
@@ -80,18 +107,25 @@ export function speechErrorMessage(code, lang = 'en') {
     : `Speech recognition failed (${code || 'unknown error'}). Type the clearance instead.`;
 }
 
-/** Pull the newly available interim/final text out of a SpeechRecognition event. */
+/** Pull all interim/final alternatives out of a SpeechRecognition event. */
 export function transcriptsFromSpeechEvent(event) {
   let interim = '';
-  let final = '';
+  const alternatives = [];
   const results = event?.results || [];
   const start = event?.resultIndex || 0;
   for (let i = start; i < results.length; i++) {
-    const chunk = results[i]?.[0]?.transcript || '';
-    if (results[i]?.isFinal) final += chunk;
-    else interim += chunk;
+    const chunk = results[i];
+    if (!chunk) continue;
+    if (chunk.isFinal) {
+      for (const alt of chunk) {
+        const text = typeof alt?.transcript === 'string' ? alt.transcript.trim() : '';
+        if (text) alternatives.push(text);
+      }
+    } else {
+      interim += chunk[0]?.transcript || '';
+    }
   }
-  return { interim: interim.trim(), final: final.trim() };
+  return { interim: interim.trim(), final: alternatives[0] || '', alternatives };
 }
 
 /**
@@ -109,6 +143,7 @@ export class VoiceController {
    *   getLang?: () => ('en'|'es'),
    *   tr?: (key: string, vars?: Record<string, string|number>) => string,
    *   onTransmit?: (text: string, options: {voice: boolean}) => void,
+   *   chooseTranscript?: (candidates: string[]) => string,
    *   SpeechRecognition?: Function|null,
    *   speechSynthesis?: object|null,
    *   navigatorObject?: Navigator|null,
@@ -120,6 +155,7 @@ export class VoiceController {
     getLang = () => 'en',
     tr = (key) => key,
     onTransmit = () => {},
+    chooseTranscript = null,
     SpeechRecognition = globalThis.window?.SpeechRecognition || globalThis.window?.webkitSpeechRecognition || null,
     speechSynthesis = globalThis.window?.speechSynthesis || null,
     navigatorObject = globalThis.navigator || null,
@@ -133,6 +169,8 @@ export class VoiceController {
     this.ttsButton = root?.querySelector?.('#btn-tts') || null;
     this.cmdInput = root?.querySelector?.('#cmd') || null;
     this.toastElement = root?.querySelector?.('#voice-toast') || null;
+    this.browserLang = navigatorObject?.language || '';
+    this.chooseTranscript = chooseTranscript || ((candidates) => candidates[0] || '');
     this.synth = speechSynthesis;
     this.recognition = SpeechRecognition ? new SpeechRecognition() : null;
     this.listening = false;
@@ -147,10 +185,10 @@ export class VoiceController {
     }
 
     if (this.recognition) {
-      this.recognition.lang = speechLang(this.getLang());
+      this.recognition.lang = speechLocale(this.getLang(), this.browserLang);
       this.recognition.interimResults = true;
       this.recognition.continuous = false;
-      this.recognition.maxAlternatives = 1;
+      this.recognition.maxAlternatives = 5;
       this.recognition.onstart = () => {
         this.listening = true;
         this.micButton?.classList.add('listening');
@@ -173,13 +211,17 @@ export class VoiceController {
         this.voiceError(event?.error || event?.message || 'unknown');
       };
       this.recognition.onresult = (event) => {
-        const { interim, final } = transcriptsFromSpeechEvent(event);
+        const { interim, final, alternatives } = transcriptsFromSpeechEvent(event);
         if (interim && this.cmdInput) this.cmdInput.value = interim;
-        if (final) {
-          if (this.cmdInput) this.cmdInput.value = final;
-          this.hideToast();
-          this.onTransmit(final, { voice: true });
+        const candidates = alternatives.length ? alternatives : (final ? [final] : []);
+        if (!candidates.length) return;
+        const chosen = this.chooseTranscript(candidates) || candidates[0];
+        if (this.cmdInput) this.cmdInput.value = chosen;
+        this.hideToast();
+        if (chosen !== final && chosen !== candidates[0]) {
+          this.showToast(this.tr('sttCorrected', { text: chosen }), 'ok', 4500);
         }
+        this.onTransmit(chosen, { voice: true });
       };
     } else if (this.micButton) {
       this.micButton.disabled = true;
@@ -210,7 +252,7 @@ export class VoiceController {
   }
 
   setLanguage(lang) {
-    if (this.recognition) this.recognition.lang = speechLang(lang);
+    if (this.recognition) this.recognition.lang = speechLocale(lang, this.browserLang);
   }
 
   resetSpeechCursor() {
@@ -243,12 +285,12 @@ export class VoiceController {
   speak(text) {
     if (!this.ttsOn || !this.synth || !text) return;
     if (this.listening) this.stopMic();
-    const spoken = phoneticSpeech(text);
+    const spoken = phoneticSpeech(text, this.getLang());
     if (!spoken) return;
     const Utterance = globalThis.SpeechSynthesisUtterance;
     if (!Utterance) return;
     const utterance = new Utterance(spoken);
-    const lang = speechLang(this.getLang());
+    const lang = speechLocale(this.getLang(), this.browserLang);
     const prefix = lang.slice(0, 2);
     const preferred = this.voices.find((v) => String(v.lang).toLowerCase().startsWith(prefix) && /(david|mark|alex|guy|male|jorge|diego|carlos|pablo|enrique|raul)/i.test(v.name))
       || this.voices.find((v) => String(v.lang).toLowerCase().startsWith(prefix));
@@ -298,7 +340,7 @@ export class VoiceController {
       this.showToast(this.tr('micSecure'));
       return;
     }
-    this.recognition.lang = speechLang(this.getLang());
+    this.recognition.lang = speechLocale(this.getLang(), this.browserLang);
     this.synth?.cancel();
     try {
       this.recognition.start();

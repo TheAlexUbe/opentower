@@ -95,14 +95,17 @@ En **RADIO LANGUAGE · IDIOMA** elige **Español** antes de empezar el turno.
 Cambia a la vez:
 
 - la fraseología ATC/piloto y los readbacks;
-- el idioma del reconocimiento de voz (`es-ES`);
+- el idioma del reconocimiento de voz (`es-ES`, o `es-MX`/`es-US`/`es-419`
+  según el navegador);
 - la voz TTS de los pilotos;
 - los botones rápidos y los avisos operativos.
 
 El parser acepta inglés o español aunque elijas uno; la radio responde en el
-idioma seleccionado. También entiende el alfabeto fonético español y variantes
-como `Alfa`, `Eco`, `Julieta`, `Equis`, `Yanqui`, `Uve doble`, `Whisky` y
-`Niner`.
+idioma seleccionado. Entiende las 26 letras en alfabeto NATO, en nombre español
+(`A`, `Be`, `Ce`, `Efe`, `Ene`, `Uve`, `Equis`, `Zeta`…) o sueltas, y variantes
+típicas del reconocimiento de voz (`Charly`, `Maik`, `Wiski`, `Fox Trot`,
+`Noviembre`, `Niner`). También acepta indicativos mixtos como
+`N uno dos tres a be` o `N 123 A BRAVO`.
 
 | Situación | Transmisión en español |
 |---|---|
@@ -163,11 +166,14 @@ mínima es 3 NM / 1.000 ft.
 
 ## Voz
 
-- **MIC** (o tecla `M`): reconocimiento de voz del navegador. Usa `en-US` o
-  `es-ES` según **RADIO LANGUAGE · IDIOMA**. Funciona en Chrome/Edge; **Brave y
-  algunos Chromium no implementan el servicio de Google** y devuelven `network`.
-  La app muestra el error y el teclado sigue disponible. El texto reconocido se
-  envía como transmisión y queda registrado como `MIC:` en la radio.
+- **MIC** (o tecla `M`): reconocimiento de voz del navegador. Usa `en-US` o un
+  locale español (`es-ES`, `es-MX`, `es-US`, `es-419`) según
+  **RADIO LANGUAGE · IDIOMA** y el idioma del dispositivo. Pide hasta cinco
+  transcripciones y elige la que identifica una aeronave activa; si no es la
+  primera, lo indica con un aviso. Funciona en Chrome/Edge; **Brave y algunos
+  Chromium no implementan el servicio de Google** y devuelven `network`. La app
+  muestra el error y el teclado sigue disponible. El texto reconocido se envía
+  como transmisión y queda registrado como `MIC:` en la radio.
 - **VOICE ON/OFF** (o tecla `V`): lee las respuestas de los pilotos con
   `speechSynthesis`.
 - Si el navegador no soporta reconocimiento, el botón MIC queda deshabilitado.

@@ -73,6 +73,9 @@ rate and lets the user change simulation speed without breaking determinism.
   layouts, the STRIPS/RADIO tabs, touch targets and the in-viewport CTA.
 - `tests/pwa.spec.js` reloads the app with the browser offline to prove the
   service-worker shell works. `tests/pwa.test.mjs` checks asset/cache integrity.
+- `tests/stt-spanish.test.mjs` covers Spanish callsign aliases, transcript choice
+  and locales; `tests/stt.spec.js` drives a fake `SpeechRecognition` through the
+  real UI with an es-MX browser locale.
 - `npm test` runs the Node suite. `npm run test:e2e` runs the browser suite.
   CI runs both.
 

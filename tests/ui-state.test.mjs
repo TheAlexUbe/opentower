@@ -81,14 +81,14 @@ console.log('OpenTower voice-diagnostics checks passed');
   const final = Object.assign([{ transcript: ' taxi to runway 27' }], { isFinal: true });
   assert.deepEqual(
     transcriptsFromSpeechEvent({ resultIndex: 0, results: [interim, final] }),
-    { interim: 'N123', final: 'taxi to runway 27' },
+    { interim: 'N123', final: 'taxi to runway 27', alternatives: ['taxi to runway 27'] },
   );
   const ignored = Object.assign([{ transcript: 'old final' }], { isFinal: true });
   assert.deepEqual(
     transcriptsFromSpeechEvent({ resultIndex: 1, results: [ignored, final] }),
-    { interim: '', final: 'taxi to runway 27' },
+    { interim: '', final: 'taxi to runway 27', alternatives: ['taxi to runway 27'] },
   );
-  assert.deepEqual(transcriptsFromSpeechEvent(undefined), { interim: '', final: '' });
+  assert.deepEqual(transcriptsFromSpeechEvent(undefined), { interim: '', final: '', alternatives: [] });
 }
 
 console.log('OpenTower speech-event checks passed');

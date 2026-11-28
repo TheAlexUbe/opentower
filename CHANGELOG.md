@@ -5,6 +5,35 @@ All notable changes to OpenTower are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-11-28
+
+### Added
+
+- Spanish callsign aliases for every NATO letter, its Spanish name, the bare
+  letter and frequent speech-to-text mishearings (`Charly`, `Maik`, `Wiski`,
+  `Fox Trot`, `Uve`, `Zeta`, …), including mixed forms such as
+  `N 123 A BRAVO` and `ENE UNO DOS TRES ALFA BRAVO`.
+- Browser speech recognition now requests up to five alternatives and picks the
+  one with a unique active callsign and a recognisable instruction.
+- `speechLocale()` follows `es-MX`, `es-US` and `es-419` browser locales instead
+  of forcing `es-ES`.
+- Spanish pilot readbacks now spell callsigns and numbers in Spanish.
+- A toast shows the transcription that was used when the browser's first
+  alternative was not the best one.
+- Node tests for 65 Spanish letter variants, mixed callsigns, alternative
+  selection, locales and Spanish TTS, plus a Playwright test with a fake
+  `SpeechRecognition` that issues a Spanish phonetic clearance.
+
+### Changed
+
+- Callsign aliases are cached per aircraft so the larger alias set does not slow
+  down command parsing.
+
+### Security
+
+- The GitHub PR #1 hidden ref still exposes the old history; GitHub Support must
+  dereference it. See the 1.1.0 note below.
+
 ## [1.1.0] - 2026-11-28
 
 ### Added

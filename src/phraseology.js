@@ -50,6 +50,137 @@ const NATO = {
 };
 const DIGIT_WORDS = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
 const DIGIT_WORDS_ES = ['CERO', 'UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE'];
+const DIGIT_WORDS_OH = ['OH', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
+
+/**
+ * Spoken forms for each letter: NATO word, Spanish letter name, bare letter,
+ * then frequent speech-to-text mishearings. The first form is the canonical
+ * one used by text-to-speech; the rest are only used for matching callsigns.
+ */
+const LETTER_FORMS = {
+  A: ['ALPHA', 'A'],
+  B: ['BRAVO', 'BE', 'B'],
+  C: ['CHARLIE', 'CHARLY', 'CE', 'C'],
+  D: ['DELTA', 'DE', 'D'],
+  E: ['ECHO', 'E'],
+  F: ['FOXTROT', 'FOX TROT', 'EFE', 'F'],
+  G: ['GOLF', 'GE', 'G'],
+  H: ['HOTEL', 'HACHE', 'H'],
+  I: ['INDIA', 'I'],
+  J: ['JULIETT', 'JULIETA', 'JOTA', 'J'],
+  K: ['KILO', 'KA', 'K'],
+  L: ['LIMA', 'ELE', 'L'],
+  M: ['MIKE', 'MAIK', 'MAIC', 'EME', 'M'],
+  N: ['NOVEMBER', 'NOVIEMBRE', 'ENE', 'N'],
+  O: ['OSCAR', 'O'],
+  P: ['PAPA', 'PE', 'P'],
+  Q: ['QUEBEC', 'CU', 'Q'],
+  R: ['ROMEO', 'ERRE', 'R'],
+  S: ['SIERRA', 'ESE', 'S'],
+  T: ['TANGO', 'TE', 'T'],
+  U: ['UNIFORM', 'UNIFORME', 'U'],
+  V: ['VICTOR', 'UVE', 'V'],
+  W: ['WHISKEY', 'WHISKY', 'WISKI', 'WHISKI', 'UVE DOBLE', 'DOBLE UVE', 'DOBLE U', 'W'],
+  X: ['XRAY', 'X RAY', 'EQUIS', 'X'],
+  Y: ['YANKEE', 'YANQUI', 'YANKI', 'YE', 'I GRIEGA', 'Y'],
+  Z: ['ZULU', 'ZETA', 'Z'],
+};
+
+const DIGIT_STYLES = [
+  (run) => run,
+  (run) => [...run].join(' '),
+  (run) => [...run].map((d) => DIGIT_WORDS[Number(d)]).join(' '),
+  (run) => [...run].map((d) => DIGIT_WORDS_ES[Number(d)]).join(' '),
+  (run) => [...run].map((d) => DIGIT_WORDS_OH[Number(d)]).join(' '),
+];
+
+function* combinations(values, size) {
+  if (!size) {
+    yield [];
+    return;
+  }
+  for (let i = 0; i <= values.length - size; i++) {
+    for (const rest of combinations(values.slice(i + 1), size - 1)) yield [values[i], ...rest];
+  }
+}
+
+function* tuples(size, length) {
+  if (!length) {
+    yield [];
+    return;
+  }
+  for (let i = 0; i < size; i++) {
+    for (const rest of tuples(size, length - 1)) yield [i, ...rest];
+  }
+}
+
+/** Letter-form index vectors, uniform first, then one/two/three deviations. */
+function* letterVectors(count, maxForms, cap = 1200) {
+  const seen = new Set();
+  let emitted = 0;
+  const emit = (vec) => {
+    const id = vec.join('.');
+    if (seen.has(id)) return null;
+    seen.add(id);
+    emitted += 1;
+    return emitted <= cap ? vec : null;
+  };
+  const push = (vec) => {
+    const next = emit(vec);
+    if (next) return next;
+    return emitted > cap ? null : undefined;
+  };
+  for (let form = 0; form < maxForms; form++) {
+    const next = push(Array(count).fill(form));
+    if (next === null) return;
+    if (next) yield next;
+  }
+  const positions = [...Array(count).keys()];
+  for (let size = 1; size <= count; size++) {
+    for (const subset of combinations(positions, size)) {
+      for (const values of tuples(maxForms, size)) {
+        const vec = Array(count).fill(0);
+        subset.forEach((position, i) => { vec[position] = values[i]; });
+        const next = push(vec);
+        if (next === null) return;
+        if (next) yield next;
+      }
+    }
+  }
+}
+
+/** Generate spoken variants of a callsign, mixing NATO, Spanish and bare letters. */
+function aliasKeysFor(raw) {
+  const keys = new Set();
+  const chars = [...raw];
+  const letters = chars.filter((ch) => /[A-Z]/.test(ch));
+  if (!letters.length) return [];
+  const forms = letters.map((ch) => LETTER_FORMS[ch] || [ch]);
+  const maxForms = Math.max(...forms.map((list) => list.length));
+  let letterNo = 0;
+  const positions = chars.map((ch) => (/[A-Z]/.test(ch) ? letterNo++ : -1));
+
+  for (const vector of letterVectors(letters.length, maxForms)) {
+    for (const digitStyle of DIGIT_STYLES) {
+      const out = [];
+      let i = 0;
+      while (i < chars.length) {
+        if (/[0-9]/.test(chars[i])) {
+          let run = '';
+          while (i < chars.length && /[0-9]/.test(chars[i])) run += chars[i++];
+          out.push(digitStyle(run));
+        } else {
+          const options = forms[positions[i]];
+          out.push(options[Math.min(vector[positions[i]], options.length - 1)]);
+          i += 1;
+        }
+      }
+      const key = normalize(out.join(' '));
+      if (key) keys.add(key);
+    }
+  }
+  return [...keys];
+}
 
 /** Spell a callsign in ICAO/NATO words, with optional digit handling. */
 function spell(text, { digitsAsWords = true, firstLetterAsLetter = false, digitWords = DIGIT_WORDS } = {}) {
@@ -159,18 +290,29 @@ function keysFor(ac) {
       if (raw.startsWith('N')) keys.add(spell(raw, { firstLetterAsLetter: true }).replace(/\bZERO\b/g, 'OH'));
       keys.add(spellLoose(raw).replace(/\bZERO\b/g, 'OH'));
     }
+    for (const key of aliasKeysFor(raw)) keys.add(key);
   }
   const spoken = normalize(ac.spoken);
   if (spoken) {
     keys.add(spoken);
-    if (spoken !== raw) {
-      for (const digitWords of [DIGIT_WORDS, DIGIT_WORDS_ES]) {
-        keys.add(spoken.replace(/\d/g, (d) => ` ${digitWords[Number(d)]} `).replace(/\s+/g, ' ').trim());
-      }
-      keys.add(spoken.replace(/\s+/g, ''));
+    keys.add(spoken.replace(/\s+/g, ''));
+    for (const digitWords of [DIGIT_WORDS, DIGIT_WORDS_ES, DIGIT_WORDS_OH]) {
+      const spelled = spoken.replace(/\d/g, (d) => ` ${digitWords[Number(d)]} `).replace(/\s+/g, ' ').trim();
+      if (spelled !== spoken) keys.add(spelled);
     }
   }
   return [...keys].filter(Boolean);
+}
+
+const keyCache = new WeakMap();
+
+function cachedKeysFor(ac) {
+  let keys = keyCache.get(ac);
+  if (!keys) {
+    keys = keysFor(ac);
+    keyCache.set(ac, keys);
+  }
+  return keys;
 }
 
 /** Longest exact token match wins; identical length matches are ambiguous. */
@@ -179,7 +321,7 @@ export function findAddressee(text, aircraft) {
   let best = null;
   const ties = [];
   for (const ac of aircraft) {
-    for (const key of keysFor(ac)) {
+    for (const key of cachedKeysFor(ac)) {
       const re = new RegExp(`(^| )${esc(key)}( |$)`);
       if (!re.test(t)) continue;
       if (!best || key.length > best.len) {
@@ -234,6 +376,34 @@ export function parseInstruction(text) {
   if (/(^| )(STANDBY|HOLD ON|ESPERE|ESPERA|AGUARDE|MANTENGASE)( |$)/.test(t)) return { type: 'standby' };
   if (/(^| )(ROGER|AFFIRM|ACKNOWLEDGE|COPY|RECIBIDO|COPIO|ENTENDIDO|AFIRMATIVO|CORRECTO)( |$)/.test(t)) return { type: 'ack' };
   return { type: 'unknown' };
+}
+
+/**
+ * Choose the most useful SpeechRecognition alternative for the active traffic.
+ *
+ * Candidates with a unique callsign and a recognisable instruction win, then
+ * unique callsigns, then candidates with an instruction. Ties keep the order
+ * returned by the browser.
+ *
+ * @param {string[]} candidates - Final transcripts from one recognition event.
+ * @param {Array<{callsign: string, spoken?: string}>} aircraft - Active traffic.
+ * @returns {string} Best transcript, or '' when none contains usable speech.
+ */
+export function pickBestTranscript(candidates, aircraft = []) {
+  let best = '';
+  let bestScore = -Infinity;
+  for (const candidate of Array.isArray(candidates) ? candidates : []) {
+    const text = typeof candidate === 'string' ? candidate.trim() : '';
+    if (!text) continue;
+    const { aircraft: ac, ambiguous } = findAddressee(text, aircraft);
+    const type = parseInstruction(text).type;
+    const hasIntent = type !== 'unknown' && type !== 'empty';
+    const score = (ac && !ambiguous ? 3 : 0) + (hasIntent ? 1 : 0) - (ambiguous ? 2 : 0);
+    if (score <= bestScore) continue;
+    bestScore = score;
+    best = text;
+  }
+  return best;
 }
 
 export const phrase = {

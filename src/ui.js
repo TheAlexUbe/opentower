@@ -11,6 +11,7 @@ import { SCENARIOS, scenarioById, scenarioName, scenarioTagline, scenarioDescrip
 import { effectiveScenarioSettings, bestScoreKey } from './scenario-state.js';
 import { createTranslator, applyLanguage, isSpanish, pickLanguage } from './i18n.js';
 import { preferredRadioLang, VoiceController } from './voice.js';
+import { pickBestTranscript } from './phraseology.js';
 import { fetchWeather } from './weather.js';
 
 /**
@@ -472,6 +473,7 @@ export function createApp({
     getLang: () => settings.lang,
     tr,
     onTransmit: (text, options) => transmit(text, options),
+    chooseTranscript: (candidates) => pickBestTranscript(candidates, engine?.activeAircraft() || []),
     SpeechRecognition: win.SpeechRecognition || win.webkitSpeechRecognition || null,
     speechSynthesis: win.speechSynthesis || null,
     navigatorObject: win.navigator,
