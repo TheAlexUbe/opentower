@@ -77,7 +77,7 @@ test('Spanish STT fallback: intent wins when no callsign in alternatives', async
   await page.locator('#btn-mic').click();
   await page.evaluate(() => {
     window.__speechInstances[0].emit([
-      'ruede a la pista',
+      'algo sin sentido',
       'autorizado para despegar',
     ]);
   });
