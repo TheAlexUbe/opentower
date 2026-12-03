@@ -226,21 +226,51 @@ button, input { font: inherit; }
   box-shadow: 0 30px 80px rgba(0,0,0,.6);
 }
 .modal-kicker { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--green); }
+.start-modal { width: min(920px, 100%); }
 .start-modal h1 { font-size: 44px; letter-spacing: 3px; margin: 4px 0 6px; }
 .start-modal h1 strong { color: var(--green); }
 .lede { color: var(--muted); margin: 0 0 18px; line-height: 1.5; max-width: 54ch; }
-.start-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.start-grid { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-start; }
 .pick-label { display: block; font-size: 10px; letter-spacing: 1.6px; color: var(--muted); margin-bottom: 6px; }
 .select {
   width: 100%; background: #0c1620; border: 1px solid #24384b; color: var(--text);
   padding: 9px 11px; border-radius: 5px; font-family: var(--mono); font-size: 12px; outline: none;
 }
-.scenario-pick { margin-bottom: 14px; }
-.scenario-desc { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.scenario-pick { margin-bottom: 0; }
+.scenario-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 12px; margin-bottom: 6px;
+}
+.scenario-head .pick-label { margin-bottom: 0; }
+.scenario-meta {
+  font-family: var(--mono); font-size: 10px;
+  letter-spacing: 1.2px; color: var(--green); text-align: right;
+}
+.scenario-desc { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+
+/* Two-panel menu: mission setup on the left, briefing + launch on the right. */
+.menu-grid {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px; margin-top: 18px; align-items: start;
+}
+.menu-col {
+  min-width: 0; border: 1px solid var(--line); border-radius: 8px;
+  padding: 14px 16px; background: #0a121b;
+}
+.menu-head {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 1.8px;
+  color: var(--muted); margin-bottom: 12px;
+}
+.launch { display: flex; flex-direction: column; }
+.launch .wx-toggle:first-of-type { margin-top: 0; }
+.launch .btn.big { margin-top: 14px; }
+.launch .fine { margin-top: 10px; }
 .wx-toggle {
   display: flex; align-items: center; gap: 8px; margin-top: 14px;
   font-size: 10px; letter-spacing: 1.2px; color: var(--muted); cursor: pointer;
 }
+.wx-toggle > span:first-of-type { white-space: nowrap; }
+.wx-toggle .muted { min-width: 0; line-height: 1.35; }
 .wx-toggle input { accent-color: var(--green); }
 .wx-toggle .muted { letter-spacing: 0; font-size: 10px; color: #54687c; }
 .wx-line { font-family: var(--mono); font-size: 10px; color: var(--green); margin: 6px 0 0; min-height: 14px; }
@@ -252,7 +282,8 @@ button, input { font: inherit; }
 #duration-chips button { padding: 7px 6px; }
 .chips button {
   background: #0e1822; border: 1px solid #223344; color: var(--muted);
-  padding: 7px 12px; border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 11px;
+  padding: 7px 10px; border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 11px;
+  white-space: nowrap;
 }
 .chips button.on { color: #04140a; background: var(--green); border-color: var(--green); font-weight: 700; }
 .chips.locked { opacity: .5; }
@@ -332,7 +363,12 @@ code { font-family: var(--mono); color: #cfe8ff; background: #101c28; padding: 1
   .strip { padding: 5px 7px; }
   .strip-sub { font-size: 9px; }
   .start-modal h1 { font-size: 34px; }
-  .start-grid { grid-template-columns: 1fr; gap: 12px; }
+  .start-grid { display: flex; flex-direction: column; gap: 10px; }
+  .menu-grid { grid-template-columns: 1fr; gap: 9px; margin-top: 10px; }
+  .menu-col { padding: 10px 12px; }
+  .menu-head { margin-bottom: 8px; }
+  .start-modal { padding: 16px; }
+  .scenario-desc { font-size: 11px; }
   .scope-help { display: none; }
   .scope-alert {
     left: 8px; right: auto; top: 8px; transform: none;
@@ -350,6 +386,9 @@ code { font-family: var(--mono); color: #cfe8ff; background: #101c28; padding: 1
 }
 
 @media (max-width: 520px) {
+  .start-modal { padding: 12px; }
+  .start-modal h1 { font-size: 30px; }
+  .menu-col { padding: 8px 10px; }
   .topbar {
     gap: 4px 8px;
     padding: calc(6px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
@@ -364,8 +403,9 @@ code { font-family: var(--mono); color: #cfe8ff; background: #101c28; padding: 1
   .quick { min-height: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .quick::-webkit-scrollbar { display: none; }
   .quick button { flex: 0 0 auto; min-height: 30px; white-space: nowrap; }
-  .wx-toggle { flex-wrap: wrap; }
+  .wx-toggle { flex-wrap: wrap; margin-top: 8px; }
   .wx-toggle .muted { flex-basis: 100%; margin-left: 24px; }
+  .launch .btn.big { margin-top: 10px; }
 }
 
 /* Keep the primary CTA above the fold on short phones. */
@@ -376,15 +416,27 @@ code { font-family: var(--mono); color: #cfe8ff; background: #101c28; padding: 1
   .start-modal [data-i18n="languageNote"] { display: none; }
   .wx-toggle .muted { display: none; }
   .start-grid { gap: 8px; }
-  .scenario-pick { margin-bottom: 10px; }
+  .scenario-pick { margin-bottom: 8px; }
   .start-modal #btn-start { margin-top: 10px; }
+  .menu-grid { gap: 8px; margin-top: 8px; }
+  .menu-col { padding: 9px 11px; background: transparent; border-color: #16232f; }
+  .menu-head { display: none; }
+  .scenario-meta { margin-top: 6px; font-size: 9px; }
+  .start-grid { gap: 8px; }
 }
 
 @media (max-width: 900px) and (orientation: landscape) {
+  /* Short and wide: two panels side by side keep the CTA inside the viewport. */
+  .menu-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+  .menu-col { padding: 8px 10px; }
+  .menu-head { margin-bottom: 6px; }
+  .start-modal { padding: 12px; }
+  .start-modal h1 { font-size: 28px; }
+  .scenario-desc { display: none; }
   .layout { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 1fr; }
   .side { border-left: 1px solid var(--line); border-top: 0; }
   .side-panel .strips, .side-panel .radio { flex: 1 1 auto; max-height: none; }
-  .start-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .start-grid { flex-direction: row; flex-wrap: wrap; gap: 8px 14px; }
   .start-modal .lede { display: none; }
   .start-modal [data-i18n="languageNote"] { display: none; }
   .wx-toggle .muted { display: none; }

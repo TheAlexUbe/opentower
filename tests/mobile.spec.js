@@ -69,6 +69,7 @@ test('language switch refreshes the scenario description and CTA', async ({ page
   await page.locator('#lang-chips button[data-lang="es"]').click();
 
   await expect(page.locator('#scenario-desc')).toContainText('vectoriza');
+  await expect(page.locator('#scenario-meta')).toContainText('APROXIMACIÓN');
   await expect(page.locator('#btn-start')).toContainText('EMPEZAR APROXIMACIÓN');
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
 });

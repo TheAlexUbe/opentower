@@ -215,6 +215,12 @@ export function createApp({
     selectChip($('#difficulty-chips'), 'difficulty', eff.difficulty);
     setChipsLocked($('#duration-chips'), eff.durationLocked);
     setChipsLocked($('#difficulty-chips'), eff.difficultyLocked);
+    const meta = $('#scenario-meta');
+    if (meta) {
+      // One glance: which facility, how long, how busy.
+      const mode = s.mode === 'tracon' ? tr('modeTracon') : tr('modeTower');
+      meta.textContent = `${mode} · ${Math.round(eff.duration / 60)} min · ${tr(eff.difficulty)}`;
+    }
     showBest();
   }
 

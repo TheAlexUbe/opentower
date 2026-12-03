@@ -97,50 +97,63 @@
         <h1 id="start-title">OPEN<strong>TOWER</strong></h1>
         <p class="lede" data-i18n="lede">A free browser ATC simulator. Work Ground and Tower at a single-runway field, or take the approach radar, with local pilots that call, read back and occasionally get it wrong.</p>
         <div class="pick scenario-pick">
-          <label class="pick-label" for="scenario-select" data-i18n="scenario">SCENARIO</label>
+          <div class="scenario-head">
+            <label class="pick-label" for="scenario-select" data-i18n="scenario">SCENARIO</label>
+            <span id="scenario-meta" class="scenario-meta"></span>
+          </div>
           <select id="scenario-select" class="select" aria-describedby="scenario-desc"></select>
           <p id="scenario-desc" class="scenario-desc"></p>
         </div>
-        <div class="start-grid">
-          <div class="pick">
-            <span class="pick-label" data-i18n="shiftLength">SHIFT LENGTH</span>
-            <div class="chips" id="duration-chips" role="group" aria-label="Shift length" data-i18n-aria-label="shiftLengthAria">
-              <button type="button" data-duration="300" aria-pressed="false" data-i18n="duration5">5 min</button>
-              <button type="button" data-duration="600" class="on" aria-pressed="true" data-i18n="duration10">10 min</button>
-              <button type="button" data-duration="1200" aria-pressed="false" data-i18n="duration20">20 min</button>
+
+        <div class="menu-grid">
+          <section class="menu-col" aria-labelledby="setup-head">
+            <div id="setup-head" class="menu-head" data-i18n="missionSetup">MISSION SETUP</div>
+            <div class="start-grid">
+              <div class="pick">
+                <span class="pick-label" data-i18n="shiftLength">SHIFT LENGTH</span>
+                <div class="chips" id="duration-chips" role="group" aria-label="Shift length" data-i18n-aria-label="shiftLengthAria">
+                  <button type="button" data-duration="300" aria-pressed="false" data-i18n="duration5">5 min</button>
+                  <button type="button" data-duration="600" class="on" aria-pressed="true" data-i18n="duration10">10 min</button>
+                  <button type="button" data-duration="1200" aria-pressed="false" data-i18n="duration20">20 min</button>
+                </div>
+              </div>
+              <div class="pick">
+                <span class="pick-label" data-i18n="traffic">TRAFFIC</span>
+                <div class="chips" id="difficulty-chips" role="group" aria-label="Traffic" data-i18n-aria-label="trafficAria">
+                  <button type="button" data-difficulty="calm" class="on" aria-pressed="true" data-i18n="calm">Calm</button>
+                  <button type="button" data-difficulty="busy" aria-pressed="false" data-i18n="busy">Busy</button>
+                  <button type="button" data-difficulty="rush" aria-pressed="false" data-i18n="rush">Rush</button>
+                </div>
+              </div>
+              <div class="pick">
+                <span class="pick-label" data-i18n="language">LANGUAGE · IDIOMA</span>
+                <div class="chips" id="lang-chips" role="group" aria-label="Language" data-i18n-aria-label="languageAria">
+                  <button type="button" data-lang="en" class="on" aria-pressed="true">English</button>
+                  <button type="button" data-lang="es" aria-pressed="false">Español</button>
+                </div>
+              </div>
             </div>
-          </div>
-          <div class="pick">
-            <span class="pick-label" data-i18n="traffic">TRAFFIC</span>
-            <div class="chips" id="difficulty-chips" role="group" aria-label="Traffic" data-i18n-aria-label="trafficAria">
-              <button type="button" data-difficulty="calm" class="on" aria-pressed="true" data-i18n="calm">Calm</button>
-              <button type="button" data-difficulty="busy" aria-pressed="false" data-i18n="busy">Busy</button>
-              <button type="button" data-difficulty="rush" aria-pressed="false" data-i18n="rush">Rush</button>
-            </div>
-          </div>
-          <div class="pick">
-            <span class="pick-label" data-i18n="language">LANGUAGE · IDIOMA</span>
-            <div class="chips" id="lang-chips" role="group" aria-label="Language" data-i18n-aria-label="languageAria">
-              <button type="button" data-lang="en" class="on" aria-pressed="true">English</button>
-              <button type="button" data-lang="es" aria-pressed="false">Español</button>
-            </div>
-          </div>
+            <p class="fine" data-i18n="languageNote">Language switches the UI, ATC/pilot phraseology, speech recognition and quick commands.</p>
+          </section>
+
+          <section class="menu-col launch" aria-labelledby="launch-head">
+            <div id="launch-head" class="menu-head" data-i18n="briefing">BRIEFING</div>
+            <p id="wx-line" class="wx-line"></p>
+            <label class="wx-toggle">
+              <input type="checkbox" id="live-wx" checked />
+              <span data-i18n="liveWeather">LIVE WEATHER</span>
+              <span class="muted" data-i18n="liveWeatherHint">KPHX observation via NWS · wind sets the runway</span>
+            </label>
+            <label class="wx-toggle">
+              <input type="checkbox" id="radio-fx" checked />
+              <span data-i18n="radioFx">RADIO AUDIO</span>
+              <span class="muted" data-i18n="radioFxHint">Static bed and push-to-talk clicks</span>
+            </label>
+            <button id="btn-start" class="btn primary big" data-i18n="startShift">START FREE SHIFT →</button>
+            <p class="fine"><span data-i18n="noAccount">No account. No paywall. Runs entirely in your browser.</span> <span id="best-line"></span></p>
+            <p class="fine" data-i18n="tip">Tip: pause and 1× / 2× / 4× speed live in the header. Speech recognition needs Chrome/Edge; typing always works.</p>
+          </section>
         </div>
-        <p class="fine" data-i18n="languageNote">Language switches the UI, ATC/pilot phraseology, speech recognition and quick commands.</p>
-        <label class="wx-toggle">
-          <input type="checkbox" id="live-wx" checked />
-          <span data-i18n="liveWeather">LIVE WEATHER</span>
-          <span class="muted" data-i18n="liveWeatherHint">KPHX observation via NWS · wind sets the runway</span>
-        </label>
-        <label class="wx-toggle">
-          <input type="checkbox" id="radio-fx" checked />
-          <span data-i18n="radioFx">RADIO AUDIO</span>
-          <span class="muted" data-i18n="radioFxHint">Static bed and push-to-talk clicks</span>
-        </label>
-        <p id="wx-line" class="wx-line"></p>
-        <button id="btn-start" class="btn primary big" data-i18n="startShift">START FREE SHIFT →</button>
-        <p class="fine"><span data-i18n="noAccount">No account. No paywall. Runs entirely in your browser.</span> <span id="best-line"></span></p>
-        <p class="fine" data-i18n="tip">Tip: pause and 1× / 2× / 4× speed live in the header. Speech recognition needs Chrome/Edge; typing always works.</p>
         <details id="howto" class="howto">
           <summary data-i18n="howtoSummary">How to play · 30-second tutorial</summary>
           <div data-i18n-html="howtoHtml"></div>
