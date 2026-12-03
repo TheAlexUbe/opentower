@@ -1182,7 +1182,7 @@ export class SimEngine {
     const commsNotes = [
       times.length
         ? (es
-          ? `${good} de ${times.length} llamadas respondidas en 20 s (media ${avg} s).`
+          ? `${good} de ${times.length} ${times.length === 1 ? 'llamada respondida' : 'llamadas respondidas'} en 20 s (media ${avg} s).`
           : `${good} of ${times.length} calls answered within 20 s (average ${avg} s).`)
         : (es ? 'No se respondió ninguna llamada.' : 'No pilot calls answered.'),
     ];
@@ -1202,7 +1202,7 @@ export class SimEngine {
     const trafficNotes = [
       handledTotal
         ? (es
-          ? `${this.stats.served} de ${handledTotal} aeronaves atendidas.`
+          ? `${this.stats.served} de ${handledTotal} ${handledTotal === 1 ? 'aeronave atendida' : 'aeronaves atendidas'}.`
           : `${this.stats.served} of ${handledTotal} aircraft handled.`)
         : (es ? 'Sin tráfico que atender.' : 'No traffic to handle.'),
     ];

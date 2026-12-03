@@ -794,7 +794,7 @@ export class TraconEngine {
     const commsNotes = [
       times.length
         ? (es
-          ? `${times.filter((x) => x <= 20).length} de ${times.length} llamadas respondidas en 20 s.`
+          ? `${times.filter((x) => x <= 20).length} de ${times.length} ${times.length === 1 ? 'llamada respondida' : 'llamadas respondidas'} en 20 s.`
           : `${times.filter((x) => x <= 20).length} of ${times.length} calls answered within 20 s.`)
         : (es ? 'No se respondió ninguna llamada.' : 'No pilot calls.'),
       unanswered
@@ -807,7 +807,7 @@ export class TraconEngine {
     const trafficNotes = [
       handledTotal
         ? (es
-          ? `${this.stats.served} de ${handledTotal} aeronaves atendidas.`
+          ? `${this.stats.served} de ${handledTotal} ${handledTotal === 1 ? 'aeronave atendida' : 'aeronaves atendidas'}.`
           : `${this.stats.served} of ${handledTotal} aircraft handled.`)
         : (es ? 'Sin tráfico.' : 'No traffic.'),
       waiting ? (es ? `${waiting} aún en frecuencia.` : `${waiting} still on frequency.`) : '',
