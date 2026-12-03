@@ -1,5 +1,5 @@
 // OpenTower service worker: offline shell for the free simulator.
-const CACHE = 'opentower-v111';
+const CACHE = 'opentower-v112';
 const ASSETS = [
   './',
   './index.html',

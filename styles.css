@@ -246,6 +246,10 @@ button, input { font: inherit; }
 .wx-line { font-family: var(--mono); font-size: 10px; color: var(--green); margin: 6px 0 0; min-height: 14px; }
 .wx-line.sim { color: var(--amber); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+/* Shift length is always three choices: keep them on one row instead of
+   orphaning "20 min" on a second line. */
+#duration-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#duration-chips button { padding: 7px 6px; }
 .chips button {
   background: #0e1822; border: 1px solid #223344; color: var(--muted);
   padding: 7px 12px; border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 11px;
@@ -272,12 +276,25 @@ code { font-family: var(--mono); color: #cfe8ff; background: #101c28; padding: 1
   font-size: 64px; font-weight: 800; line-height: 1; color: var(--green);
   border: 1px solid #2c5c40; border-radius: 8px; padding: 6px 18px; background: #0a1a10;
 }
+/* The grade letter carries the verdict: do not paint a failed shift green. */
+#grade[data-grade="B"] { color: var(--cyan); border-color: #24556a; background: #08161d; }
+#grade[data-grade="C"] { color: var(--amber); border-color: #6b5217; background: #171205; }
+#grade[data-grade="D"] { color: #ff9f45; border-color: #7a4a1c; background: #1a1007; }
+#grade[data-grade="F"] { color: var(--red); border-color: #7a2b2b; background: #1a0a0a; }
+.end-best {
+  margin-top: 7px; font-family: var(--mono); font-size: 10px;
+  letter-spacing: 1px; color: var(--muted); min-height: 12px;
+}
+.end-best.record { color: var(--green); }
+.end-best.record::before { content: "★ "; }
 .total { font-family: var(--mono); font-size: 22px; }
 .muted { color: var(--muted); font-size: 12px; margin-top: 4px; }
 .score-parts { display: grid; gap: 10px; }
 .part { display: grid; grid-template-columns: 110px 1fr 54px; align-items: center; gap: 10px; font-size: 11px; }
 .part-bar { height: 8px; background: #101d28; border-radius: 4px; overflow: hidden; }
 .part-bar i { display: block; height: 100%; background: linear-gradient(90deg, #2ad167, #3cf07a); }
+.part-bar i.warn { background: linear-gradient(90deg, #8a6a1f, #ffc23d); }
+.part-bar i.bad { background: linear-gradient(90deg, #8c2f2f, #ff5b5b); }
 .part-val { font-family: var(--mono); text-align: right; color: var(--muted); }
 .part-note { grid-column: 1 / -1; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: -6px; }
 .incident-head { margin-top: 18px; font-size: 10px; letter-spacing: 1.6px; color: var(--muted); }
@@ -290,14 +307,21 @@ code { font-family: var(--mono); color: #cfe8ff; background: #101c28; padding: 1
 .objectives li.fail { color: var(--red); }
 .objectives li::before { content: "○ "; }
 .objectives li.ok::before { content: "● "; }
-.end-actions { display: flex; gap: 10px; margin-top: 18px; }
-.end-actions .btn { flex: 1; padding: 12px; }
+.end-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.end-actions .btn { flex: 1 1 0; padding: 12px; }
+#btn-copy { flex: 1 1 100%; padding: 9px; font-size: 10px; letter-spacing: 1.4px; }
 
 /* ------------------------------------------------------------------ mobile */
 @media (max-width: 900px) {
   #app { grid-template-rows: auto minmax(0, 1fr) auto; }
-  .airport-line { display: none; }
-  .layout { grid-template-columns: 1fr; grid-template-rows: clamp(210px, 44dvh, 420px) minmax(0, 1fr); }
+  /* The field data is the simulation, not decoration: keep it on phones as a
+     compact second row instead of hiding it. */
+  .airport-line {
+    order: 3; flex-basis: 100%; gap: 8px;
+    font-size: 10px; letter-spacing: .2px; overflow: hidden;
+  }
+  .airport-line .sep, .airport-line .freq-gnd { display: none; }
+  .layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.65fr) minmax(0, 1fr); }
   .side { border-left: 0; border-top: 1px solid var(--line); overflow: hidden; }
   .mobile-tabs { display: flex; flex: 0 0 auto; background: #070d14; border-bottom: 1px solid var(--line); }
   .side-panel { display: none; }
@@ -316,10 +340,11 @@ code { font-family: var(--mono); color: #cfe8ff; background: #101c28; padding: 1
   }
   .modal { padding: 20px; }
   .brand-tag { display: none; }
-  .btn.ghost { min-height: 36px; padding: 6px 8px; }
-  .btn.mic, .btn.send { min-height: 40px; }
-  .chips button { min-height: 34px; }
-  .quick button { min-height: 30px; }
+  .btn.ghost { min-height: 40px; padding: 6px 9px; }
+  .btn.mic, .btn.send { min-height: 44px; }
+  .chips button { min-height: 40px; }
+  .quick button { min-height: 34px; }
+  .mobile-tabs button { min-height: 40px; }
   #cmd { font-size: 16px; }
   .select { font-size: 16px; }
 }
@@ -366,7 +391,26 @@ code { font-family: var(--mono); color: #cfe8ff; background: #101c28; padding: 1
   .start-modal #btn-start { margin-top: 8px; }
 }
 
+/* Short laptop screens (1366×768 and similar): keep the whole start panel,
+   CTA included, above the fold without a scrollbar. */
+@media (min-width: 901px) and (max-height: 820px) {
+  .modal { padding: 18px 22px; }
+  .start-modal h1 { font-size: 36px; margin: 2px 0 4px; }
+  .start-modal .lede { font-size: 13px; margin-bottom: 12px; line-height: 1.45; }
+  .start-grid { gap: 10px; }
+  .scenario-pick { margin-bottom: 10px; }
+  .scenario-desc { font-size: 11px; }
+  .wx-toggle { margin-top: 10px; }
+  .btn.big { margin-top: 12px; padding: 12px; }
+  .fine { margin-top: 9px; font-size: 10px; }
+  .howto { margin-top: 11px; padding: 10px 12px; }
+  .credit { margin-top: 10px; }
+}
+
 :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+/* Dialogs receive focus programmatically to move the screen-reader cursor;
+   the ring around the whole panel is noise. */
+.overlay .modal:focus, .overlay .modal:focus-visible { outline: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

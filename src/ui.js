@@ -58,6 +58,8 @@ export function createApp({
   let paused = false;
   let selectedId = null;
   let endShown = false;
+  // Summary of the last finished shift, used by the debrief copy button.
+  let lastResult = null;
   let activeScenario = null;
   let settings = {
     duration: 600,
@@ -172,7 +174,10 @@ export function createApp({
     for (const s of SCENARIOS) {
       const opt = doc.createElement('option');
       opt.value = s.id;
-      opt.textContent = `${scenarioName(s, settings.lang)} — ${scenarioTagline(s, settings.lang)}`;
+      // Name only: native <select> cannot wrap, and "Free shift — Endless
+      // traffic, your settings" was truncated on phones. The tagline and the
+      // long description live in #scenario-desc below the control.
+      opt.textContent = scenarioName(s, settings.lang);
       scenarioSelect.appendChild(opt);
     }
     scenarioSelect.value = selected;
@@ -302,7 +307,13 @@ export function createApp({
     $('#btn-speed').textContent = '1×';
     updatePauseButton();
     $('#active-rwy').textContent = engine.geo.runway;
-    $('#cmd').placeholder = tr(engine.mode === 'tracon' ? 'cmdPlaceholderTracon' : 'cmdPlaceholderTower', { runway: engine.geo.runway });
+    // Phones get a short placeholder: the long example is clipped by the
+    // input width and reads like a rendering bug.
+    const narrow = win.matchMedia('(max-width: 520px)').matches;
+    const placeholderKey = narrow
+      ? 'cmdPlaceholderTiny'
+      : engine.mode === 'tracon' ? 'cmdPlaceholderTracon' : 'cmdPlaceholderTower';
+    $('#cmd').placeholder = tr(placeholderKey, { runway: engine.geo.runway });
     $('#wind-line').textContent = `${tr('wind')} ${String(engine.wind.dir).padStart(3, '0')}/${String(engine.wind.speed).padStart(2, '0')} · A${engine.altimeter}`;
     if (engine.mode === 'tracon') {
       $('#airport-name').textContent = 'COPPER APPROACH · APP';
@@ -355,6 +366,40 @@ export function createApp({
     showBest();
     requestFrame(() => $('#start .modal').focus());
   });
+  $('#btn-copy').addEventListener('click', async () => {
+    if (!lastResult) return;
+    const shareUrl = `${win.location.origin}${win.location.pathname}`.replace(/index\.html$/, '');
+    const text = `OpenTower · ${lastResult.scenario} (${lastResult.difficulty}) — ${lastResult.total}/100 (${lastResult.grade})\n${shareUrl}`;
+    const btn = $('#btn-copy');
+    const ok = await copyText(text);
+    if (!ok) return;
+    btn.textContent = tr('copied');
+    setTimeout(() => { btn.textContent = tr('copyResult'); }, 1600);
+  });
+
+  /** Copy text, preferring the async clipboard API and falling back to execCommand. */
+  async function copyText(text) {
+    try {
+      await win.navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      try {
+        const area = doc.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        doc.body.appendChild(area);
+        area.select();
+        const ok = doc.execCommand('copy');
+        area.remove();
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+  }
+
   $('#btn-new').addEventListener('click', () => {
     if (engine) engine.paused = true;
     stopLoop();
@@ -875,7 +920,11 @@ export function createApp({
   function showEnd() {
     endShown = true;
     const score = engine.score || engine.computeScore();
-    $('#grade').textContent = score.grade;
+    const gradeEl = $('#grade');
+    gradeEl.textContent = score.grade;
+    // Colour the grade by outcome: green for a pass, amber/red when the shift
+    // went badly. Driven by CSS so the palette stays in one place.
+    gradeEl.dataset.grade = score.grade.charAt(0);
     $('#total').textContent = `${score.total} / 100`;
     const gradeKeys = { 'A+': 'gradeAp', A: 'gradeA', B: 'gradeB', C: 'gradeC', D: 'gradeD', F: 'gradeF' };
     $('#grade-note').textContent = tr(gradeKeys[score.grade] || 'gradeF');
@@ -883,9 +932,11 @@ export function createApp({
     $('#score-parts').innerHTML = score.parts
       .map((p) => {
         const pct = Math.max(0, Math.min(100, (p.points / p.max) * 100));
+        // Bars read as a health check: red under 40%, amber under 70%.
+        const tone = pct < 40 ? 'bad' : pct < 70 ? 'warn' : '';
         return `<div class="part">
           <div>${esc(p.label)}</div>
-          <div class="part-bar"><i style="width:${pct}%"></i></div>
+          <div class="part-bar"><i class="${tone}" style="width:${pct}%"></i></div>
           <div class="part-val">${p.points}/${p.max}</div>
           <div class="part-note">${p.notes.map(esc).join(' · ')}</div>
         </div>`;
@@ -915,7 +966,24 @@ export function createApp({
     const scenarioId = activeScenario?.id || settings.scenarioId;
     const key = bestScoreKey(scenarioId, effectiveDifficulty);
     const best = Number(safeGet(key, '0')) || 0;
-    if (score.total > best) safeSet(key, String(score.total));
+    const isRecord = score.total > best;
+    if (isRecord) safeSet(key, String(score.total));
+    // A first shift that scored badly is technically a personal best; say so
+    // only once there is a bar to beat, or when the shift actually passed.
+    const showRecord = isRecord && (best > 0 || score.total >= 60);
+    const bestEl = $('#end-best');
+    if (bestEl) {
+      bestEl.classList.toggle('record', showRecord);
+      bestEl.textContent = showRecord
+        ? tr('newBest')
+        : (best ? tr('yourBest', { score: best }) : '');
+    }
+    lastResult = {
+      total: score.total,
+      grade: score.grade,
+      scenario: scenarioName(activeScenario || scenarioById('free'), settings.lang),
+      difficulty: tr(effectiveDifficulty),
+    };
 
     $('#end').classList.remove('hidden');
     $('#app').inert = true;

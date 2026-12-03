@@ -5,6 +5,44 @@ All notable changes to OpenTower are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Debrief shows a personal-best line ("New personal best" or "Your best: N/100")
+  next to the grade, so a repeat shift has something to beat.
+- "Copy result" button on the debrief copies a shareable one-liner
+  (`OpenTower · Morning push (Busy) — 92/100 (A)` plus the app URL).
+- Phones keep the field strip (airport, tower, runway, wind) in the top bar
+  instead of hiding it.
+
+### Changed
+
+- The tower scope frames the airport instead of a fixed reference box: the
+  field is about 25 % larger on desktop and 20 % on phones, with no dead
+  margins, while keeping the same airspace reach for edge arrows.
+- Mobile split now favours the radar (`1.65fr` vs strips panel) and gives
+  primary controls 40–44 px tap targets.
+- Shift-length chips stay on one row, and the scenario dropdown lists plain
+  names instead of a tagline that was clipped on phones.
+- Start panel fits a 1366×768 laptop without scrolling; a first-ever score
+  below 60 no longer claims to be a personal best.
+- Score bars are tinted by result (green/amber/red) and the grade letter takes
+  the colour of the outcome instead of always being green.
+
+### Fixed
+
+- Debrief notes no longer print `4 × deviation`, `1 call(s)` or
+  `incident(s)`; counts use proper singular/plural in both languages.
+- English UI no longer leaks Spanish text into the radio log
+  (`KPHX en vivo` → `KPHX live`).
+- The "hold short runway 12" map label no longer sits on top of the runway
+  pavement, and is hidden at phone zoom.
+- Programmatic dialog focus no longer draws a green focus ring around the
+  whole start panel.
+- The command placeholder uses a short form on phones instead of clipping
+  mid-word.
+
 ## [1.1.1] - 2026-11-28
 
 ### Added
