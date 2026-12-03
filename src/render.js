@@ -5,6 +5,11 @@ import { ScopeRenderer } from './scope-renderer.js';
 
 const WORLD = { x: 1350, y: 820 };
 const PAD = 26;
+// Visible drawing bounds for the tower scope: the field, the north ramp and a
+// margin. `MIN_REACH` keeps enough airspace on screen that inbound traffic is
+// readable before it becomes an edge arrow.
+const CONTENT = { minX: -1000, maxX: 1000, minY: -830, maxY: 330 };
+const MIN_REACH = { x: 1150, y: 620 };
 
 const COLORS = {
   bg: '#060a10',
@@ -36,7 +41,9 @@ const COLORS = {
  */
 export class Renderer extends ScopeRenderer {
   constructor(canvas) {
-    super(canvas, { world: WORLD, pad: PAD, yUp: false });
+    super(canvas, {
+      world: WORLD, pad: PAD, yUp: false, content: CONTENT, minReach: MIN_REACH,
+    });
   }
 
   /** Draw one full frame of the tower scope. No-op without an engine. */
@@ -231,10 +238,20 @@ export class Renderer extends ScopeRenderer {
       ctx.lineTo(this.sx(cz.x + 22), this.sy(hy));
       ctx.stroke();
     }
-    ctx.fillStyle = COLORS.dim;
-    ctx.font = '9px ui-monospace, monospace';
-    ctx.textAlign = 'left';
-    ctx.fillText(this.engine.lang === 'es' ? 'ESPERA 12' : 'HOLD 12', this.sx(cz.x + 28), this.sy(cz.southHoldY + 4));
+    // The label sits on top of the diagonal runway at small scales, so give it
+    // a plate and drop it on phones where the map is too small to read anyway.
+    if (!this.compact) {
+      const label = this.engine.lang === 'es' ? 'ESPERA 12' : 'HOLD 12';
+      const lx = this.sx(cz.x + 28);
+      const ly = this.sy(cz.southHoldY + 6);
+      ctx.font = '9px ui-monospace, monospace';
+      const w = ctx.measureText(label).width;
+      ctx.fillStyle = 'rgba(6,10,16,0.82)';
+      ctx.fillRect(lx - 2, ly - 8, w + 4, 11);
+      ctx.fillStyle = COLORS.dim;
+      ctx.textAlign = 'left';
+      ctx.fillText(label, lx, ly);
+    }
 
     // Runway.
     const halfW = AIRPORT.runway.width / 2;
@@ -380,7 +397,7 @@ export class Renderer extends ScopeRenderer {
         const compactTag = ac.phase === 'final' || ac.phase === 'goAround' || ac.phase === 'airborne'
           ? `${ac.type.code} ${Math.round(ac.alt)}ft`
           : status;
-        ctx.fillStyle = 'rgba(5,8,13,0.78)';
+        ctx.fillStyle = 'rgba(5,8,13,0.9)';
         ctx.fillRect(p.x + 7, p.y - 10, 94, 18);
         ctx.textAlign = 'left';
         ctx.font = 'bold 9px ui-monospace, monospace';

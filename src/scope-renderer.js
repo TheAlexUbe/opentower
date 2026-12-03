@@ -13,9 +13,13 @@
 export class ScopeRenderer {
   /**
    * @param {HTMLCanvasElement} canvas
-   * @param {{world?: {x: number, y: number}, pad?: number, yUp?: boolean}} [options]
+   * @param {{world?: {x: number, y: number}, pad?: number, yUp?: boolean,
+   *   content?: {minX: number, maxX: number, minY: number, maxY: number},
+   *   minReach?: {x: number, y: number}}} [options]
    */
-  constructor(canvas, { world = { x: 1, y: 1 }, pad = 20, yUp = false } = {}) {
+  constructor(canvas, {
+    world = { x: 1, y: 1 }, pad = 20, yUp = false, content = null, minReach = null,
+  } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.engine = null;
@@ -23,6 +27,11 @@ export class ScopeRenderer {
     this.world = world;
     this.pad = pad;
     this.yUp = yUp;
+    // Optional drawing bounds. When present the projection fits `content`
+    // the way a camera would, so the field fills the canvas instead of sitting
+    // in a fixed reference box with dead margins. `world` stays the grid extent.
+    this.content = content;
+    this.minReach = minReach;
     this.scale = 1;
     this.ox = 0;
     this.oy = 0;
@@ -53,9 +62,22 @@ export class ScopeRenderer {
     this.canvas.height = Math.round(this.cssH * this.dpr);
     const usableW = this.cssW - this.pad * 2;
     const usableH = this.cssH - this.pad * 2;
-    this.scale = Math.min(usableW / (this.world.x * 2), usableH / (this.world.y * 2));
-    this.ox = this.cssW / 2;
-    this.oy = this.cssH / 2;
+    const refW = this.content
+      ? Math.max(this.content.maxX - this.content.minX, (this.minReach?.x || 0) * 2)
+      : this.world.x * 2;
+    const refH = this.content
+      ? Math.max(this.content.maxY - this.content.minY, (this.minReach?.y || 0) * 2)
+      : this.world.y * 2;
+    this.scale = Math.min(usableW / refW, usableH / refH);
+    if (this.content) {
+      const cx = (this.content.minX + this.content.maxX) / 2;
+      const cy = (this.content.minY + this.content.maxY) / 2;
+      this.ox = this.cssW / 2 - cx * this.scale;
+      this.oy = this.yUp ? this.cssH / 2 + cy * this.scale : this.cssH / 2 - cy * this.scale;
+    } else {
+      this.ox = this.cssW / 2;
+      this.oy = this.cssH / 2;
+    }
   }
 
   sx(x) {
