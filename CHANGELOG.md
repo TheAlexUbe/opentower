@@ -9,18 +9,35 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- Pilot voices are cast per callsign: the best-sounding voice for the language
+  is ranked first (natural/neural voices beat `eSpeak`/`compact` ones) and each
+  pilot keeps its own, so a busy frequency no longer sounds like one speaker.
+- Prosody follows the aircraft: heavies talk lower and slower, lights quicker
+  and brighter, with a small deterministic wobble per callsign.
+- Generated radio audio (Web Audio, no assets): a static bed that ducks under
+  each transmission plus push-to-talk squelch and click. It starts on the start
+  button gesture, stops on pause/debrief, and has a **RADIO AUDIO** switch in
+  the start panel, separate from the headset-style VOICE mute.
+- Transmissions are queued one at a time with a short gap; stale chatter is
+  dropped instead of piling up.
+- Tests: `tests/voice-audio.test.mjs` for ranking, casting, prosody and the
+  silent-degradation path; `tests/audio.spec.js` drives the real app with a
+  faked synthesiser and asserts prosody, single-carrier discipline and the
+  AudioContext unlock.
+
+### Changed
+
+- Pilot speech is cancelled on pause, mute, mic use and debrief instead of
+  talking over the UI.
+- The tower scope frames the airport instead of a fixed reference box: the
+  field is about 25 % larger on desktop and 20 % on phones, with no dead
+  margins, while keeping the same airspace reach for edge arrows.
 - Debrief shows a personal-best line ("New personal best" or "Your best: N/100")
   next to the grade, so a repeat shift has something to beat.
 - "Copy result" button on the debrief copies a shareable one-liner
   (`OpenTower · Morning push (Busy) — 92/100 (A)` plus the app URL).
 - Phones keep the field strip (airport, tower, runway, wind) in the top bar
   instead of hiding it.
-
-### Changed
-
-- The tower scope frames the airport instead of a fixed reference box: the
-  field is about 25 % larger on desktop and 20 % on phones, with no dead
-  margins, while keeping the same airspace reach for edge arrows.
 - Mobile split now favours the radar (`1.65fr` vs strips panel) and gives
   primary controls 40–44 px tap targets.
 - Shift-length chips stay on one row, and the scenario dropdown lists plain
@@ -32,6 +49,8 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Assigning a foreign voice object to an utterance no longer throws inside the
+  render loop; speech falls back to the engine default.
 - Debrief notes no longer print `4 × deviation`, `1 call(s)` or
   `incident(s)`; counts use proper singular/plural in both languages.
 - English UI no longer leaks Spanish text into the radio log

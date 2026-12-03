@@ -175,7 +175,16 @@ mínima es 3 NM / 1.000 ft.
   muestra el error y el teclado sigue disponible. El texto reconocido se envía
   como transmisión y queda registrado como `MIC:` en la radio.
 - **VOICE ON/OFF** (o tecla `V`): lee las respuestas de los pilotos con
-  `speechSynthesis`.
+  `speechSynthesis`. Cada indicativo recibe su propia voz (ordenada por
+  naturalidad: se descartan las voces `eSpeak`/`compact`) y su propio tono y
+  velocidad: los pesados hablan más grave y despacio, las ligeras más agudo y
+  rápido. Solo hay una transmisión en frecuencia a la vez; las llamadas viejas
+  se descartan en lugar de acumularse.
+- **RADIO AUDIO** (panel de inicio): ruido de fondo de radio y chasquidos de
+  PTT generados con Web Audio, sin archivos de audio. El ruido se atenúa bajo
+  cada transmisión, se detiene al pausar o terminar el turno y se puede apagar
+  sin silenciar a los pilotos. Requiere un gesto del usuario: el botón de
+  empezar es el que desbloquea el audio.
 - Si el navegador no soporta reconocimiento, el botón MIC queda deshabilitado.
 - No hay backend propio: el TTS usa las voces del sistema. El STT lo gestiona
   el navegador y, en Chrome/Edge, puede usar su servicio de voz; Brave no lo
@@ -217,7 +226,8 @@ src/
   airport.js      rutas de rodaje, ramal norte y cruce de la 12
   phraseology.js  parser de intenciones + frases y readbacks
   i18n.js         diccionario EN/ES, traductor y aplicación del idioma
-  voice.js        voz/TTS, reconocimiento y diagnósticos de micrófono
+  voice.js        voz/TTS: casting de voces, prosodia, STT y diagnósticos
+  radio-audio.js  ruido de radio y chasquidos PTT generados (Web Audio)
   engine.js       torre: reloj, movimiento, clearances, conflictos, scoring
   scope-renderer.js  proyección y hit-testing compartidos de canvas
   render.js       radar de torre en canvas
@@ -236,7 +246,9 @@ tests/ui-state.test.mjs
 tests/regressions.test.mjs
 tests/pwa.test.mjs
 tests/voice-controller.test.mjs
+tests/voice-audio.test.mjs
 tests/architecture.test.mjs
+tests/audio.spec.js
 tests/smoke.spec.js
 tests/mobile.spec.js
 tests/pwa.spec.js
