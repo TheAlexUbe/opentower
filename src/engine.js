@@ -51,11 +51,21 @@ const REASONS_ES = {
 };
 
 const SAFETY_LABELS_ES = {
-  runway: 'incursión de pista',
-  wake: 'estela',
-  deviation: 'desviación/frustrada',
-  taxi: 'conflicto de rodaje',
+  runway: ['incursión de pista', 'incursiones de pista'],
+  wake: ['estela', 'estelas'],
+  deviation: ['desviación/frustrada', 'desviaciones/frustradas'],
+  taxi: ['conflicto de rodaje', 'conflictos de rodaje'],
 };
+
+const SAFETY_LABELS_EN = {
+  runway: ['runway incursion', 'runway incursions'],
+  wake: ['wake separation', 'wake separations'],
+  deviation: ['deviation', 'deviations'],
+  taxi: ['taxi conflict', 'taxi conflicts'],
+};
+
+/** "1 call" / "2 calls" without the placeholder "(s)" the UI used to show. */
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -131,7 +141,7 @@ export class SimEngine {
     this.visibility = weather?.visibilitySm ?? 10;
     this.script = scenario?.script ? scenario.script.map((s) => ({ ...s, done: false })) : null;
     this.spawnTimer = this.script ? 1e9 : 12;
-    const source = weather?.live ? ` · KPHX en vivo ${weather.raw}` : '';
+    const source = weather?.live ? ` · KPHX ${this.lang === 'es' ? 'en vivo' : 'live'} ${weather.raw}` : '';
     this.log(
       'SYS',
       this.lang === 'es'
@@ -1154,8 +1164,8 @@ export class SimEngine {
       const n = counts[key] ?? 0;
       if (!n) continue;
       safety -= n * weight;
-      const label = es ? (SAFETY_LABELS_ES[key] || key) : key;
-      safetyNotes.push(`${n} × ${label} (−${n * weight})`);
+      const labels = (es ? SAFETY_LABELS_ES : SAFETY_LABELS_EN)[key] || [key, key];
+      safetyNotes.push(`${n} ${labels[n === 1 ? 0 : 1]} (−${n * weight})`);
     }
     safety = Math.max(0, safety);
     if (!safetyNotes.length) safetyNotes.push(es ? 'Sin errores de seguridad.' : 'No safety errors.');
@@ -1177,10 +1187,10 @@ export class SimEngine {
         : (es ? 'No se respondió ninguna llamada.' : 'No pilot calls answered.'),
     ];
     if (unanswered) {
-      commsNotes.push(es ? `${unanswered} llamada(s) sin responder.` : `${unanswered} call(s) left unanswered.`);
+      commsNotes.push(es ? `${count(unanswered, 'llamada', 'llamadas')} sin responder.` : `${count(unanswered, 'call', 'calls')} left unanswered.`);
     }
     if (this.stats.clearanceErrors) {
-      commsNotes.push(es ? `${this.stats.clearanceErrors} error(es) de autorización.` : `${this.stats.clearanceErrors} clearance error(s).`);
+      commsNotes.push(es ? `${count(this.stats.clearanceErrors, 'error', 'errores')} de autorización.` : `${count(this.stats.clearanceErrors, 'clearance error', 'clearance errors')}.`);
     }
 
     const waiting = active.filter((a) => ['holding', 'crossing', 'final', 'ground', 'parked', 'taxi', 'aborted', 'abortTaxi'].includes(a.phase)).length;
@@ -1197,15 +1207,17 @@ export class SimEngine {
         : (es ? 'Sin tráfico que atender.' : 'No traffic to handle.'),
     ];
     if (this.stats.failed) {
-      trafficNotes.push(es ? `${this.stats.failed} frustrada(s) o sin atender.` : `${this.stats.failed} went around or was left unhandled.`);
+      trafficNotes.push(es
+        ? `${this.stats.failed} frustrada(s) o sin atender.`
+        : `${this.stats.failed} went around or ${this.stats.failed === 1 ? 'was' : 'were'} left unhandled.`);
     }
     if (waiting) {
       trafficNotes.push(es ? `${waiting} aún en frecuencia al final.` : `${waiting} still waiting at the end.`);
     }
     if (departurePenalty) {
       trafficNotes.push(es
-        ? `${lateDepartures.length} salida(s) retenida(s) más de 2 min (−${departurePenalty}).`
-        : `${lateDepartures.length} departure(s) held over 2 min (−${departurePenalty}).`);
+        ? `${count(lateDepartures.length, 'salida retenida', 'salidas retenidas')} más de 2 min (−${departurePenalty}).`
+        : `${count(lateDepartures.length, 'departure', 'departures')} held over 2 min (−${departurePenalty}).`);
     }
 
     const total = Math.round(safety + comms + traffic);
@@ -1220,7 +1232,9 @@ export class SimEngine {
     }
     if (goals?.maxIncidents != null) {
       objectives.push({
-        label: es ? `Como máximo ${goals.maxIncidents} incidencia(s)` : `At most ${goals.maxIncidents} incident(s)`,
+        label: es
+          ? `Como máximo ${count(goals.maxIncidents, 'incidencia', 'incidencias')}`
+          : `At most ${count(goals.maxIncidents, 'incident', 'incidents')}`,
         ok: this.incidents.length <= goals.maxIncidents,
       });
     }

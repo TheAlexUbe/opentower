@@ -13,6 +13,9 @@ const APPROACH_TIMEOUT = 45; // seconds cleared without establishing
 const GO_AROUND_SECONDS = 10; // climb-out before leaving the frequency
 const RADAR_LIMIT = 24 * NM; // no arrival may orbit outside the scope forever
 
+/** "1 call" / "2 calls" without the placeholder "(s)" the UI used to show. */
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
 const REASONS_ES = {
   'go around is for arrivals': 'la frustrada es para las llegadas',
   'no approach to abandon': 'no hay aproximación que abandonar',
@@ -159,7 +162,7 @@ export class TraconEngine {
     this.script = scenario?.script ? scenario.script.map((s) => ({ ...s, done: false })) : null;
     this.spawnTimer = this.script ? 1e9 : 8;
     this.appFreq = '124.2';
-    const source = weather?.live ? ` · KPHX en vivo ${weather.raw}` : '';
+    const source = weather?.live ? ` · KPHX ${this.lang === 'es' ? 'en vivo' : 'live'} ${weather.raw}` : '';
     this.log(
       'SYS',
       this.lang === 'es'
@@ -774,13 +777,19 @@ export class TraconEngine {
     }
     if (goals?.maxIncidents != null) {
       objectives.push({
-        label: es ? `Como máximo ${goals.maxIncidents} incidencia(s)` : `At most ${goals.maxIncidents} incident(s)`,
+        label: es
+          ? `Como máximo ${count(goals.maxIncidents, 'incidencia', 'incidencias')}`
+          : `At most ${count(goals.maxIncidents, 'incident', 'incidents')}`,
         ok: this.incidents.length <= goals.maxIncidents,
       });
     }
     const safetyNotes = [
-      conflicts ? (es ? `${conflicts} conflicto(s)` : `${conflicts} conflict(s)`) : (es ? 'Sin pérdidas de separación.' : 'No separation losses.'),
-      deviations ? (es ? `${deviations} frustrada(s)` : `${deviations} go-around(s)`) : '',
+      conflicts
+        ? (es ? count(conflicts, 'conflicto', 'conflictos') : count(conflicts, 'conflict', 'conflicts'))
+        : (es ? 'Sin pérdidas de separación.' : 'No separation losses.'),
+      deviations
+        ? (es ? count(deviations, 'frustrada', 'frustradas') : count(deviations, 'go-around', 'go-arounds'))
+        : '',
     ].filter(Boolean);
     const commsNotes = [
       times.length
@@ -788,8 +797,12 @@ export class TraconEngine {
           ? `${times.filter((x) => x <= 20).length} de ${times.length} llamadas respondidas en 20 s.`
           : `${times.filter((x) => x <= 20).length} of ${times.length} calls answered within 20 s.`)
         : (es ? 'No se respondió ninguna llamada.' : 'No pilot calls.'),
-      unanswered ? (es ? `${unanswered} llamada(s) sin responder.` : `${unanswered} call(s) left unanswered.`) : '',
-      this.stats.clearanceErrors ? (es ? `${this.stats.clearanceErrors} error(es) de autorización.` : `${this.stats.clearanceErrors} clearance error(s).`) : '',
+      unanswered
+        ? (es ? `${count(unanswered, 'llamada', 'llamadas')} sin responder.` : `${count(unanswered, 'call', 'calls')} left unanswered.`)
+        : '',
+      this.stats.clearanceErrors
+        ? (es ? `${count(this.stats.clearanceErrors, 'error', 'errores')} de autorización.` : `${count(this.stats.clearanceErrors, 'clearance error', 'clearance errors')}.`)
+        : '',
     ].filter(Boolean);
     const trafficNotes = [
       handledTotal
