@@ -1,6 +1,8 @@
 // OpenTower - browser speech-recognition diagnostics.
 // Pure helpers so the error copy can be tested in Node.
 
+import { RadioAudio } from './radio-audio.js';
+
 export const SPEECH_ERROR_COPY = {
   network: 'Speech service unavailable. Brave and some Chromium builds block the browser speech service — type the clearance or use Chrome/Edge with speech enabled.',
   'not-allowed': 'Microphone permission denied. Allow the microphone in the browser and try again.',
@@ -90,6 +92,119 @@ export function preferredRadioLang(stored, browserLang = 'en') {
   return String(browserLang || '').toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 
+// --- pilot voice casting ----------------------------------------------------
+// Browsers expose a small, wildly different voice list. The old code grabbed
+// the first name that looked male; these helpers rank by how a radio pilot
+// actually sounds, then give each callsign its own voice and prosody.
+
+const NATURAL_VOICE = /(natural|neural|google|microsoft|siri|premium|enhanced|wavenet)/i;
+const MALE_HINT = /(david|mark|alex|guy|davis|ryan|daniel|george|jorge|diego|carlos|pablo|enrique|raul|juan|andres|lorenzo)/i;
+const ROBOTIC_VOICE = /(espeak|eSpeak|compact|pico|festival|robot|albert|zarvox|bells|trinoids|whisper)/i;
+const VOC_EXCLUDE = -1000;
+
+/** 32-bit FNV-1a, so a callsign always maps to the same voice. */
+function hashKey(key = '') {
+  let h = 0x811c9dc5;
+  const text = String(key);
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Rank one voice for radio use. Higher is better; voices in the wrong language
+ * are excluded with {@link VOC_EXCLUDE}.
+ *
+ * @param {{name?: string, lang?: string, localService?: boolean, default?: boolean}} voice
+ * @param {'en'|'es'} [lang]
+ */
+export function scoreVoice(voice, lang = 'en') {
+  const vLang = String(voice?.lang || '').replace('_', '-').toLowerCase();
+  const want = speechLocale(lang, '').toLowerCase();
+  const prefix = want.slice(0, 2);
+  if (!vLang.startsWith(prefix)) return VOC_EXCLUDE;
+  let score = 0;
+  score += vLang === want ? 40 : 20;
+  const name = String(voice?.name || '');
+  if (NATURAL_VOICE.test(name)) score += 28;
+  if (MALE_HINT.test(name)) score += 18;
+  if (ROBOTIC_VOICE.test(name)) score -= 80;
+  // Network voices are usually the good ones; local ones are usually compact.
+  if (voice?.localService === false) score += 6;
+  if (voice?.default) score += 3;
+  return score;
+}
+
+/**
+ * Voices for `lang`, best first.
+ *
+ * @param {Array<object>} voices
+ * @param {'en'|'es'} [lang]
+ */
+export function rankVoices(voices = [], lang = 'en') {
+  return voices
+    .map((voice, index) => ({ voice, index, score: scoreVoice(voice, lang) }))
+    .filter((entry) => entry.score > VOC_EXCLUDE)
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((entry) => entry.voice);
+}
+
+/**
+ * Callsign that identifies the speaker in a radio line, used as the voice seed.
+ *
+ * @param {string} text
+ * @returns {string} The last callsign in the line, or '' when there is none.
+ */
+export function voiceKeyFor(text = '') {
+  const matches = String(text).match(/\b(?:N\d{1,4}[A-Z]{0,2}|[A-Z]{2,3}\d{1,4}[A-Z]{0,2})\b/g);
+  return matches?.length ? matches[matches.length - 1] : '';
+}
+
+/**
+ * Index of the voice a given callsign uses, so two pilots never sound the same
+ * when the browser has enough voices.
+ *
+ * @param {number} count - Number of ranked voices available.
+ * @param {string} key - Callsign or other stable speaker key.
+ */
+export function pilotVoiceIndex(count, key = '') {
+  if (!count || count < 1) return 0;
+  return hashKey(key || 'pilot') % count;
+}
+
+/**
+ * Speech rate and pitch for one pilot. Heavies are slower and lower, lights
+ * quicker and brighter, with a small deterministic wobble per callsign so the
+ * frequency does not sound like one robot repeating itself.
+ *
+ * @param {string} key - Callsign.
+ * @param {{wake?: string, kind?: string}} [traits]
+ */
+export function pilotProsody(key = '', { wake, kind } = {}) {
+  const h = hashKey(key || 'pilot');
+  let rate = 1.02;
+  let pitch = 0.92;
+  if (wake === 'H' || wake === 'J') {
+    rate -= 0.06;
+    pitch -= 0.14;
+  } else if (wake === 'L') {
+    rate += 0.04;
+    pitch += 0.07;
+  }
+  if (kind === 'departure') rate += 0.02;
+  rate += ((h % 7) - 3) * 0.008;
+  pitch += (((h >>> 4) % 9) - 4) * 0.012;
+  const round = (n) => Math.round(n * 1000) / 1000;
+  const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+  return {
+    rate: round(clamp(rate, 0.86, 1.18)),
+    pitch: round(clamp(pitch, 0.62, 1.35)),
+    volume: 0.9,
+  };
+}
+
 /**
  * Localised, user-facing message for a speech-recognition error code.
  *
@@ -147,6 +262,7 @@ export class VoiceController {
    *   SpeechRecognition?: Function|null,
    *   speechSynthesis?: object|null,
    *   navigatorObject?: Navigator|null,
+   *   audio?: object|false|null,
    * }} [options]
    */
   constructor({
@@ -159,6 +275,7 @@ export class VoiceController {
     SpeechRecognition = globalThis.window?.SpeechRecognition || globalThis.window?.webkitSpeechRecognition || null,
     speechSynthesis = globalThis.window?.speechSynthesis || null,
     navigatorObject = globalThis.navigator || null,
+    audio = null,
   } = {}) {
     this.root = root;
     this.getEngine = getEngine;
@@ -172,9 +289,13 @@ export class VoiceController {
     this.browserLang = navigatorObject?.language || '';
     this.chooseTranscript = chooseTranscript || ((candidates) => candidates[0] || '');
     this.synth = speechSynthesis;
+    this.audio = audio === false ? null : (audio || new RadioAudio());
     this.recognition = SpeechRecognition ? new SpeechRecognition() : null;
     this.listening = false;
     this.ttsOn = true;
+    this.speaking = false;
+    this.queue = [];
+    this.speechGuard = null;
     this.speechCursor = 0;
     this.toastTimer = null;
     this.voices = [];
@@ -195,7 +316,7 @@ export class VoiceController {
         if (this.micButton) this.micButton.textContent = this.tr('listening');
         this.micButton?.setAttribute('aria-pressed', 'true');
         this.hideToast();
-        this.synth?.cancel();
+        this.cancelAll();
       };
       this.recognition.onend = () => {
         this.listening = false;
@@ -282,7 +403,7 @@ export class VoiceController {
     if (engine) engine.log('SYS', `MIC: ${message}`, engine.mode === 'tracon' ? 'APP' : 'TWR');
   }
 
-  speak(text) {
+  speak(text, traits = {}) {
     if (!this.ttsOn || !this.synth || !text) return;
     if (this.listening) this.stopMic();
     const spoken = phoneticSpeech(text, this.getLang());
@@ -290,16 +411,92 @@ export class VoiceController {
     const Utterance = globalThis.SpeechSynthesisUtterance;
     if (!Utterance) return;
     const utterance = new Utterance(spoken);
+    const key = traits.key || voiceKeyFor(text);
     const lang = speechLocale(this.getLang(), this.browserLang);
-    const prefix = lang.slice(0, 2);
-    const preferred = this.voices.find((v) => String(v.lang).toLowerCase().startsWith(prefix) && /(david|mark|alex|guy|male|jorge|diego|carlos|pablo|enrique|raul)/i.test(v.name))
-      || this.voices.find((v) => String(v.lang).toLowerCase().startsWith(prefix));
-    if (preferred) utterance.voice = preferred;
+    const ranked = rankVoices(this.voices, this.getLang());
+    const voice = ranked.length ? ranked[pilotVoiceIndex(ranked.length, key)] : null;
+    if (voice) {
+      try {
+        utterance.voice = voice;
+      } catch {
+        // Some engines reject voice objects that are not theirs; fall back to
+        // the engine default rather than dropping the transmission.
+      }
+    }
     utterance.lang = lang;
-    utterance.rate = 1.04;
-    utterance.pitch = 0.92;
-    utterance.volume = 0.9;
-    this.synth.speak(utterance);
+    const prosody = pilotProsody(key, traits);
+    utterance.rate = prosody.rate;
+    utterance.pitch = prosody.pitch;
+    utterance.volume = prosody.volume;
+    this.enqueue(utterance);
+  }
+
+  /**
+   * Queue one utterance. The radio only carries one transmission at a time, and
+   * stale chatter is dropped instead of piling up behind a busy frequency.
+   */
+  enqueue(utterance) {
+    if (this.queue.length >= 3) this.queue.shift();
+    this.queue.push(utterance);
+    this.pump();
+  }
+
+  pump() {
+    if (!this.synth || this.speaking || !this.queue.length) return;
+    const utterance = this.queue.shift();
+    utterance.onend = () => this.finishSpeaking();
+    utterance.onerror = () => this.finishSpeaking();
+    this.speaking = true;
+    this.audio?.squelch('open');
+    this.audio?.duck(true);
+    try {
+      this.synth.speak(utterance);
+    } catch {
+      this.finishSpeaking();
+    }
+    // Some engines never fire onend; never let one utterance wedge the queue.
+    if (this.speechGuard) clearTimeout(this.speechGuard);
+    this.speechGuard = setTimeout(() => this.finishSpeaking(), 15000);
+  }
+
+  finishSpeaking() {
+    if (!this.speaking) return;
+    this.speaking = false;
+    if (this.speechGuard) clearTimeout(this.speechGuard);
+    this.speechGuard = null;
+    this.audio?.squelch('close');
+    this.audio?.duck(false);
+    setTimeout(() => this.pump(), 120);
+  }
+
+  /** Drop the queue and silence the radio (pause, mute, end of shift). */
+  cancelAll() {
+    this.queue = [];
+    this.speaking = false;
+    if (this.speechGuard) clearTimeout(this.speechGuard);
+    this.speechGuard = null;
+    this.audio?.duck(false);
+    try {
+      this.synth?.cancel();
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Browsers only start audio inside a gesture; the start button calls this. */
+  async unlockAudio() {
+    return this.audio ? this.audio.unlock() : false;
+  }
+
+  /** Toggle the generated radio bed and squelch without muting voices. */
+  setRadioFx(on) {
+    this.audio?.setEnabled(on);
+    if (on) this.audio?.startAmbient();
+  }
+
+  /** Start/stop just the static bed (pause, debrief). */
+  setRadioAmbient(on) {
+    this.audio?.setAmbient(on);
   }
 
   speakNewPilot() {
@@ -309,9 +506,13 @@ export class VoiceController {
       return;
     }
     if (this.speechCursor > engine.radio.length) this.speechCursor = engine.radio.length;
+    const aircraft = typeof engine.activeAircraft === 'function' ? engine.activeAircraft() : [];
     for (let i = this.speechCursor; i < engine.radio.length; i++) {
       const entry = engine.radio[i];
-      if (entry.from === 'PILOT') this.speak(entry.text);
+      if (entry.from !== 'PILOT') continue;
+      const key = voiceKeyFor(entry.text);
+      const ac = key ? aircraft.find((a) => a.callsign === key) : null;
+      this.speak(entry.text, { key, wake: ac?.wake, kind: ac?.kind });
     }
     this.speechCursor = engine.radio.length;
   }
@@ -325,7 +526,7 @@ export class VoiceController {
 
   toggleTts() {
     this.ttsOn = !this.ttsOn;
-    if (!this.ttsOn) this.synth?.cancel();
+    if (!this.ttsOn) this.cancelAll();
     if (this.ttsOn) this.resetSpeechCursor();
     this.updateTtsButton();
   }
@@ -341,7 +542,7 @@ export class VoiceController {
       return;
     }
     this.recognition.lang = speechLocale(this.getLang(), this.browserLang);
-    this.synth?.cancel();
+    this.cancelAll();
     try {
       this.recognition.start();
     } catch (err) {

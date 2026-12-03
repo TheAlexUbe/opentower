@@ -1,5 +1,5 @@
 // OpenTower service worker: offline shell for the free simulator.
-const CACHE = 'opentower-v112';
+const CACHE = 'opentower-v113';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   './src/phraseology.js',
   './src/i18n.js',
   './src/engine.js',
+  './src/radio-audio.js',
   './src/render.js',
   './src/scope-renderer.js',
   './src/tracon-renderer.js',

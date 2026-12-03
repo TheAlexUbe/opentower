@@ -68,6 +68,7 @@ export function createApp({
     freeDifficulty: 'calm',
     scenarioId: 'free',
     liveWx: true,
+    radioFx: true,
     lang: 'en',
   };
 
@@ -298,6 +299,19 @@ export function createApp({
     setSelected(null);
     endShown = false;
     lastAlertText = null;
+    // Starting a shift is a user gesture: the only moment the browser lets us
+    // create/resume the AudioContext for the radio bed and squelch.
+    voice.cancelAll();
+    voice.setRadioFx(settings.radioFx);
+    voice.unlockAudio().then((ok) => {
+      // Only reflect a real failure back into the control; keep the user's
+      // choice otherwise.
+      if (!ok && settings.radioFx) {
+        settings.radioFx = false;
+        const fx = $('#radio-fx');
+        if (fx) fx.checked = false;
+      }
+    });
     renderer.setEngine(engine);
     renderer.selectedId = selectedId;
     renderer.resize();
@@ -415,6 +429,12 @@ export function createApp({
     if (!engine || engine.finished) return;
     paused = !paused;
     engine.paused = paused;
+    if (paused) {
+      voice.cancelAll();
+      voice.setRadioAmbient(false);
+    } else {
+      voice.setRadioAmbient(settings.radioFx);
+    }
     updatePauseButton();
   });
 
@@ -523,6 +543,18 @@ export function createApp({
     speechSynthesis: win.speechSynthesis || null,
     navigatorObject: win.navigator,
   });
+
+  // Radio bed + push-to-talk squelch. Kept separate from the VOICE button so a
+  // player can mute pilots but keep the frequency alive (or the other way).
+  const fxToggle = $('#radio-fx');
+  if (fxToggle) {
+    fxToggle.checked = settings.radioFx;
+    fxToggle.addEventListener('change', (e) => {
+      settings.radioFx = e.target.checked;
+      voice.setRadioFx(settings.radioFx);
+      if (settings.radioFx) voice.unlockAudio();
+    });
+  }
 
   function commandFor(ac, cmd) {
     return `${ac.callsign} ${cmd}`;
@@ -919,6 +951,8 @@ export function createApp({
   // ----------------------------------------------------------------- end screen
   function showEnd() {
     endShown = true;
+    voice.cancelAll();
+    voice.setRadioAmbient(false);
     const score = engine.score || engine.computeScore();
     const gradeEl = $('#grade');
     gradeEl.textContent = score.grade;
