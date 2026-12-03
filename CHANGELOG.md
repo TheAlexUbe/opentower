@@ -5,6 +5,22 @@ All notable changes to OpenTower are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-03
+
+### Changed
+
+- The start screen is now a two-panel menu: **MISSION SETUP** (scenario, shift
+  length, traffic, language) on the left and **BRIEFING** (weather, radio audio,
+  launch) on the right, instead of one long form.
+- The scenario row shows the effective briefing on the right of its label
+  (`TOWER · 10 min · Calm`) and the description sits under the control, so the
+  selected mission is readable without opening a dropdown.
+- Chip groups size to their labels, so `5 / 10 / 20 min`, `Calm / Busy / Rush`
+  and `English / Español` stay on one line inside the narrower panel.
+- Phone and landscape layouts keep the launch button inside the viewport
+  without scrolling; panels drop their frames and headings on short screens
+  instead of pushing the CTA below the fold.
+
 ## [1.2.0] - 2026-12-03
 
 ### Added

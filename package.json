@@ -1,6 +1,6 @@
 {
   "name": "opentower",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "OpenTower: a free, open-source browser ATC simulator",
   "type": "module",
   "private": true,
