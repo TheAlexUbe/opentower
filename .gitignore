@@ -15,6 +15,9 @@ AGENT.md
 RELEASE_PROMPT.md
 requirements.md
 
+# Impeccable tool state (generated locally from DESIGN.md)
+.impeccable/
+
 # Local runtime configuration and secrets (never commit)
 .env
 .env.*
