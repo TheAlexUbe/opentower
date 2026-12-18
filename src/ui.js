@@ -883,7 +883,7 @@ export function createApp({
         cmds.push([ui(`Descend ${alt}`, `Descienda ${alt}`), ui(`descend and maintain ${alt}`, `descienda y mantenga ${alt}`)]);
         if (!ac.cleared) cmds.push([ui('Cleared ILS', 'Autorizado ILS'), ui('cleared ILS', 'autorizado ILS')]);
         if (ac.onApproach) cmds.push([ui('Contact tower', 'Contacte torre'), ui('contact tower', 'contacte torre')]);
-        cmds.push([ui('Go around', 'Frustrada'), ui('go around', 'frustrada')]);
+        cmds.push([ui('Go around', 'Ida al aire'), ui('go around', 'ida al aire')]);
       } else {
         cmds.push([ui('Turn left 30', 'Gire a la izquierda'), ui('turn left', 'gire a la izquierda')]);
         cmds.push([ui('Turn right 30', 'Gire a la derecha'), ui('turn right', 'gire a la derecha')]);
@@ -899,21 +899,21 @@ export function createApp({
     }
 
     const cmds = [];
-    if (ac.phase === 'crossing') cmds.push([ui('Cross runway 12', 'Cruce la pista 12'), ui('cross runway 12', 'cruce la pista 12')]);
+    if (ac.phase === 'crossing') cmds.push([ui('Cross runway 12', 'Cruce pista 12'), ui('cross runway 12', 'cruce pista 12')]);
     if (ac.kind === 'departure') {
-      if (['parked', 'taxi', 'holding'].includes(ac.phase)) cmds.push([ui('Taxi to runway', 'Ruede a la pista'), ui('taxi to runway', 'ruede a la pista')]);
+      if (['parked', 'taxi', 'holding'].includes(ac.phase)) cmds.push([ui('Taxi to holding point', 'Ruede a punto de espera'), ui('taxi to the holding point', 'ruede a punto de espera')]);
       if (ac.phase === 'holding') {
-        cmds.push([ui('Line up and wait', 'Alinéese y espere'), ui('line up and wait', 'alinéese y espere')]);
-        cmds.push([ui('Cleared for takeoff', 'Autorizado para despegar'), ui('cleared for takeoff', 'autorizado para despegar')]);
+        cmds.push([ui('Line up and wait', 'Ruede a posición y mantenga'), ui('line up and wait', 'ruede a posición y mantenga')]);
+        cmds.push([ui('Cleared for takeoff', 'Autorizado a despegar'), ui('cleared for takeoff', 'autorizado a despegar')]);
       }
-      if (ac.phase === 'lined_up') cmds.push([ui('Cleared for takeoff', 'Autorizado para despegar'), ui('cleared for takeoff', 'autorizado para despegar')]);
-      if (ac.phase === 'takeoff') cmds.push([ui('Cancel takeoff', 'Cancele el despegue'), ui('cancel takeoff', 'cancele el despegue')]);
+      if (ac.phase === 'lined_up') cmds.push([ui('Cleared for takeoff', 'Autorizado a despegar'), ui('cleared for takeoff', 'autorizado a despegar')]);
+      if (ac.phase === 'takeoff') cmds.push([ui('Stop immediately', 'Aborte despegue'), ui('stop immediately', 'aborte despegue')]);
       if (ac.phase === 'aborted') cmds.push([ui('Taxi to ramp', 'Ruede a la plataforma'), ui('taxi to the ramp', 'ruede a la plataforma')]);
-      if (!['takeoff', 'airborne', 'aborted', 'abortTaxi'].includes(ac.phase)) cmds.push([ui('Hold short', 'Alto antes'), ui('hold short', 'alto antes de la pista')]);
+      if (!['takeoff', 'airborne', 'aborted', 'abortTaxi'].includes(ac.phase)) cmds.push([ui('Hold short', 'Mantenga fuera de pista'), ui('hold short', 'mantenga fuera de pista')]);
     } else {
       if (ac.phase === 'final') {
         cmds.push([ui('Cleared to land', 'Autorizado para aterrizar'), ui('cleared to land', 'autorizado para aterrizar')]);
-        cmds.push([ui('Go around', 'Frustrada'), ui('go around', 'frustrada')]);
+        cmds.push([ui('Go around', 'Ida al aire'), ui('go around', 'ida al aire')]);
       }
       if (ac.phase === 'ground') cmds.push([ui('Taxi to ramp', 'Ruede a la plataforma'), ui('taxi to the ramp', 'ruede a la plataforma')]);
     }

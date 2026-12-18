@@ -100,7 +100,7 @@ test('core loop: load, start, spawn, vector and hand off to tower', async ({ pag
 test('tower loop: clear an arrival to land and touch down', async ({ page }) => {
   await boot(page, 'free');
   await setFourTimes(page);
-  await expect(page.locator('#cmd')).toHaveAttribute('placeholder', /taxi to runway/);
+  await expect(page.locator('#cmd')).toHaveAttribute('placeholder', /taxi to holding point runway/);
 
   const ground = await page.evaluate(() => ({
     callsign: window.__opentower.engine.aircraft.find((a) => a.kind === 'departure')?.callsign,

@@ -5,6 +5,48 @@ All notable changes to OpenTower are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Phraseology now follows **ICAO Doc 4444 (PANS-ATM) chapter 12** in English and
+  the Doc 4444 ES / **MGTAM** (Mexico) transposition in Spanish: *taxi to holding
+  point runway 27 via alpha*, *hold short of runway 27*, *line up and wait runway
+  27*, *runway 27 cleared for takeoff*, *cleared to land*, *go around*, *contact
+  ground*, and Spanish *ruede a punto de espera*, *mantenga fuera de pista*,
+  *ruede a posición y mantenga*, *autorizado a despegar*, *autorizado para
+  aterrizar*, *ida al aire*, *contacte control terrestre*.
+- Stopping an aircraft that has started its takeoff roll uses *stop immediately*
+  / *aborte despegue* with readback *stopping* / *abortando* (was "cancel takeoff
+  clearance, stop straight ahead").
+- Altitudes are spoken in words (`three thousand five hundred`, `tres mil
+  quinientos`) in radio text, so TTS reads them as phraseology instead of
+  digit by digit; headings and speeds stay digit-by-digit. Distance reports use
+  whole miles and the ATIS designator is spelled (`information Bravo`).
+- Pilot readbacks carry the runway, the holding point and the word *of*
+  (*holding short of runway 27*, *taxi to holding point runway 27 via alpha*).
+- TRACON phraseology: *maintain 180 knots*, *descend to 3000*, *cleared ILS
+  approach runway 27*, *contact center 128.6*, *go around* + *going around*.
+- Quick-command labels and tutorial in Spanish follow the same wording.
+
+### Fixed
+
+- TRACON read *maintain 180 knots* as an altitude instruction and rejected it;
+  speed instructions are now parsed before altitude and accept knots/nudos.
+- An approach clearance naming the wrong runway is refused (`active runway is
+  27`); `cleared for the ILS` and `autorizado aproximación ILS` are accepted.
+- A cancelled takeoff from a north-ramp gate now taxis back through the runway
+  12 crossing hold instead of crossing the inactive runway without clearance.
+- The TRACON go-around instruction now includes the pilot readback.
+
+### Added
+
+- `tests/phraseology.test.mjs`: canonical tower/TRACON phraseology, readbacks,
+  spoken forms and the accepted ICAO/MGTAM/regional parser variants.
+- The parser keeps accepting the familiar regional variants (`alto antes de la
+  pista`, `alinéese y espere`, `frustrada`, `autorizado para despegar`,
+  `cancele el despegue`, `velocidad 180`).
+
 ## [1.3.0] - 2026-12-03
 
 ### Changed

@@ -266,15 +266,17 @@ console.log('OpenTower unattended-shift checks passed');
 
   const descend = e.command(`${arrival.callsign} descienda y mantenga 2000`);
   assert.equal(descend.ok, true, 'Spanish descent accepted');
-  assert.ok(/descienda y mantenga 2000/i.test(descend.atc));
+  assert.ok(/descienda y mantenga dos mil/i.test(descend.atc));
+  assert.ok(/desciendo y mantengo dos mil/i.test(descend.pilot));
 
-  const speed = e.command(`${arrival.callsign} velocidad 180`);
+  const speed = e.command(`${arrival.callsign} mantenga 180 nudos`);
   assert.equal(speed.ok, true, 'Spanish speed accepted');
-  assert.ok(/velocidad 180/i.test(speed.atc));
+  assert.ok(/mantenga 180 nudos/i.test(speed.atc));
+  assert.ok(/mantengo 180 nudos/i.test(speed.pilot));
 
-  const ils = e.command(`${arrival.callsign} autorizado ILS`);
+  const ils = e.command(`${arrival.callsign} autorizado aproximación ILS pista 27`);
   assert.equal(ils.ok, true, 'Spanish ILS clearance accepted');
-  assert.ok(/autorizado ILS pista dos siete/i.test(ils.atc));
+  assert.ok(/autorizado aproximación ILS pista dos siete/i.test(ils.atc));
 
   const repeat = e.command(`${arrival.callsign} repita`);
   assert.equal(repeat.ok, true, 'Spanish say-again accepted');
@@ -285,7 +287,7 @@ console.log('OpenTower unattended-shift checks passed');
   const handoff = e.command(`${arrival.callsign} contacte torre`);
   assert.equal(handoff.ok, true, 'Spanish tower handoff accepted');
   assert.ok(/contacte torre/i.test(handoff.atc));
-  assert.ok(/cambio a torre/i.test(handoff.pilot));
+  assert.ok(/torre 118\.3/i.test(handoff.pilot));
 
   const second = e.spawn('arrival', { callsign: 'CMX322' });
   const refused = e.command(`${second.callsign} contacte torre`);

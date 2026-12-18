@@ -50,6 +50,92 @@ const NATO = {
 };
 const DIGIT_WORDS = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
 const DIGIT_WORDS_ES = ['CERO', 'UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE'];
+const DIGIT_SAY_EN = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const DIGIT_SAY_ES = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
+
+// Spoken words for the ATIS designator (ICAO Doc 4444: the designator is read
+// with the ICAO spelling alphabet, never as a bare letter).
+const ATIS_SPELLING_EN = {
+  A: 'Alpha', B: 'Bravo', C: 'Charlie', D: 'Delta', E: 'Echo', F: 'Foxtrot',
+  G: 'Golf', H: 'Hotel', I: 'India', J: 'Juliett', K: 'Kilo', L: 'Lima',
+  M: 'Mike', N: 'November', O: 'Oscar', P: 'Papa', Q: 'Quebec', R: 'Romeo',
+  S: 'Sierra', T: 'Tango', U: 'Uniform', V: 'Victor', W: 'Whiskey',
+  X: 'Xray', Y: 'Yankee', Z: 'Zulu',
+};
+const ATIS_SPELLING_ES = {
+  ...ATIS_SPELLING_EN, A: 'Alfa', E: 'Eco', J: 'Julieta',
+};
+
+const SMALL_EN = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
+];
+const TENS_EN = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const HUNDREDS_ES = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+const SMALL_ES = [
+  'cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez',
+  'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte',
+  'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve',
+];
+const TENS_ES = ['', '', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+
+function underHundredEn(n) {
+  if (n < 20) return SMALL_EN[n];
+  const tens = Math.floor(n / 10);
+  const ones = n % 10;
+  return ones ? `${TENS_EN[tens]} ${SMALL_EN[ones]}` : TENS_EN[tens];
+}
+
+function underThousandEn(n) {
+  const hundreds = Math.floor(n / 100);
+  const rest = n % 100;
+  if (!hundreds) return underHundredEn(rest);
+  return rest ? `${SMALL_EN[hundreds]} hundred ${underHundredEn(rest)}` : `${SMALL_EN[hundreds]} hundred`;
+}
+
+function underHundredEs(n) {
+  if (n <= 29) return SMALL_ES[n];
+  const tens = Math.floor(n / 10);
+  const ones = n % 10;
+  return ones ? `${TENS_ES[tens]} y ${SMALL_ES[ones]}` : TENS_ES[tens];
+}
+
+function underThousandEs(n) {
+  if (n === 100) return 'cien';
+  const hundreds = Math.floor(n / 100);
+  const rest = n % 100;
+  if (!hundreds) return underHundredEs(rest);
+  return rest ? `${HUNDREDS_ES[hundreds]} ${underHundredEs(rest)}` : HUNDREDS_ES[hundreds];
+}
+
+/**
+ * Spoken form of an altitude in feet (ICAO Doc 4444, 12.2.2): whole thousands
+ * in words ("two thousand five hundred"), group form ("one two thousand") from
+ * 10 000 ft upwards. Spanish keeps the same construction ("dos mil quinientos").
+ *
+ * @param {number} value - Altitude in feet.
+ * @param {'en'|'es'} [lang] - Radio language.
+ * @returns {string} Words instead of digits.
+ */
+export function spokenAltitude(value, lang = 'en') {
+  const n = Math.max(0, Math.round(Number(value) || 0));
+  if (lang === 'es') {
+    const thousands = Math.floor(n / 1000);
+    const rest = n % 1000;
+    const head = thousands >= 10
+      ? `${[...String(thousands)].map((d) => DIGIT_SAY_ES[Number(d)]).join(' ')} mil`
+      : (thousands === 1 ? 'mil' : (thousands ? `${SMALL_ES[thousands]} mil` : ''));
+    if (!head) return underThousandEs(rest);
+    return rest ? `${head} ${underThousandEs(rest)}` : head;
+  }
+  const thousands = Math.floor(n / 1000);
+  const rest = n % 1000;
+  const head = thousands >= 10
+    ? `${[...String(thousands)].map((d) => DIGIT_SAY_EN[Number(d)]).join(' ')} thousand`
+    : (thousands ? `${SMALL_EN[thousands]} thousand` : '');
+  if (!head) return underThousandEn(rest);
+  return rest ? `${head} ${underThousandEn(rest)}` : head;
+}
 const DIGIT_WORDS_OH = ['OH', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
 
 /**
@@ -244,20 +330,31 @@ function spellLooseMixed(text) {
 /**
  * Spoken form of a runway designator for text-to-speech.
  *
- * @param {string} r - Runway designator, for example `27`.
+ * Every digit is spoken separately (ICAO Doc 4444, 12.2.2): `09` is
+ * "zero nine" and `27` is "two seven", never "twenty-seven".
+ *
+ * @param {string} r - Runway designator, for example `27` or `09`.
  * @param {'en'|'es'} [lang] - Radio language.
  * @returns {string} Words instead of digits (`two seven`, `dos siete`).
  */
 export function spokenRunway(r, lang = 'en') {
-  const v = String(r);
-  if (lang === 'es') {
-    if (v === '27') return 'dos siete';
-    if (v === '09') return 'cero nueve';
-    return v;
-  }
-  if (v === '27') return 'two seven';
-  if (v === '09') return 'zero nine';
-  return v;
+  const digits = String(r).replace(/[^0-9]/g, '');
+  if (!digits) return String(r);
+  const words = lang === 'es' ? DIGIT_SAY_ES : DIGIT_SAY_EN;
+  return [...digits].map((d) => words[Number(d)]).join(' ');
+}
+
+/**
+ * Spoken ATIS designator for the radio ("information Bravo", "información Bravo").
+ *
+ * @param {string} letter - ATIS designator letter, for example `B`.
+ * @param {'en'|'es'} [lang] - Radio language.
+ * @returns {string} ICAO spelling-alphabet word, or the original value.
+ */
+export function spokenAtis(letter, lang = 'en') {
+  const key = String(letter || '').trim().toUpperCase();
+  const table = lang === 'es' ? ATIS_SPELLING_ES : ATIS_SPELLING_EN;
+  return table[key] || String(letter);
 }
 
 function esc(s) {
@@ -359,20 +456,20 @@ export function parseInstruction(text) {
   const runway = runwayIn(t);
 
   if (/(^| )(SAY AGAIN|REPEAT|REPITE|REPITA|OTRA VEZ|DIGA OTRA VEZ)( |$)/.test(t)) return { type: 'sayAgain' };
-  if (/(^| )(GO AROUND|MISSED APPROACH|FRUSTRADA|FRUSTRADO|MOTOR Y AL AIRE|DESESTIMADA|DESESTIMADO)( |$)/.test(t)) return { type: 'goAround' };
-  if (/(^| )(CANCEL TAKEOFF|CANCEL THE TAKEOFF|ABORT|CANCELE (EL )?DESPEGUE|CANCELAR (EL )?DESPEGUE|ABORTE( EL DESPEGUE)?|ABORTA( EL DESPEGUE)?)( |$)/.test(t)) return { type: 'abort' };
+  if (/(^| )(GO AROUND|MISSED APPROACH|FRUSTRADA|FRUSTRADO|IDA AL AIRE|MOTOR Y AL AIRE|DESESTIMADA|DESESTIMADO)( |$)/.test(t)) return { type: 'goAround' };
+  if (/(^| )(CANCEL (THE )?TAKEOFF( CLEARANCE)?|ABORT|STOP IMMEDIATELY|CANCELE (EL )?DESPEGUE|CANCELAR (EL )?DESPEGUE|ABORTE( EL)?( DESPEGUE)?|ABORTA( EL)?( DESPEGUE)?|DETENGA(SE)? INMEDIATAMENTE)( |$)/.test(t)) return { type: 'abort' };
   if (/(^| )(CONTINUE TAXI|CONTINUE|CONTINUE RODAJE|CONTINUE EL RODAJE|CONTINUE CON EL RODAJE|CONTINUA|PROSIGA|SIGA)( |$)/.test(t)) return { type: 'continueTaxi' };
-  if (/(^| )(LINE UP AND WAIT|LINE UP|LUAW|ALINEESE Y ESPERE|ALINEARSE Y ESPERAR|ALINEA Y ESPERA|ALINEESE Y ESPEREN)( |$)/.test(t)) return { type: 'lineUp', runway };
+  if (/(^| )(LINE UP AND WAIT|LINE UP|LUAW|RUEDE A POSICION( Y MANTENGA)?|ALINEE(SE)?( Y (MANTENGA|ESPER(E|EN)))?|ENTRE Y MANTENGA|ALINEARSE Y (ESPERAR|MANTENER)|ALINEA Y (ESPERA|MANTENGA))( |$)/.test(t)) return { type: 'lineUp', runway };
   if (/(^| )(CLEARED (FOR )?TAKEOFF|TAKEOFF|AUTORIZADO (PARA |A )?(EL )?(DESPEGAR|DESPEGUE)|DESPEGAR|DESPEGUE)( |$)/.test(t)) return { type: 'takeoff', runway };
   if (/(^| )(CLEARED TO LAND|CLEARED (FOR )?LAND|LAND|AUTORIZADO (PARA |A )?(EL )?(ATERRIZAR|ATERRIZAJE)|ATERRIZAR|ATERRIZAJE)( |$)/.test(t)) return { type: 'land', runway };
   if (/(^| )(CROSS (RUNWAY )?(12|ONE TWO|TWELVE)|CRUCE (LA )?(PISTA )?(12|UNO DOS|DOCE)|CRUZAR (LA )?(PISTA )?(12|UNO DOS|DOCE))( |$)/.test(t)) return { type: 'cross', runway: '12' };
-  if (/(^| )(HOLD SHORT|ALTO ANTES( (DE LA )?PISTA)?|DETENGASE ANTES( (DE LA )?PISTA)?|ESPERE ANTES( (DE LA )?PISTA)?|MANTENGASE ANTES( (DE LA )?PISTA)?|ESPERE EN EL PUNTO DE ESPERA|ALTO EN EL PUNTO DE ESPERA)( |$)/.test(t)) return { type: 'holdShort', runway };
+  if (/(^| )(HOLD SHORT( OF)?|HOLD POSITION|ALTO ANTES( (DE LA )?PISTA)?|DETENGASE ANTES( (DE LA )?PISTA)?|ESPERE ANTES( (DE LA )?PISTA)?|MANTENGASE ANTES( (DE LA )?PISTA)?|MANTENGA FUERA( DE)?( LA)?( PISTA)?|MANTENGA CORTO( DE)?( LA)?( PISTA)?|MANTENGA POSICION|MANTENGA (DIRECCION )?DE (LA )?PISTA|ESPERE EN EL PUNTO DE ESPERA|ALTO EN EL PUNTO DE ESPERA)( |$)/.test(t)) return { type: 'holdShort', runway };
   if (/(^| )(TAXI|TAXIING|RUEDE|RUEDA|RODIA|RODAR|RODANDO)( |$)/.test(t)) {
     const viaBravo = /(^| )(VIA|POR)( LA)? (BRAVO|B)( |$)/.test(t);
     const toRamp = /(^| )(RAMP|GATE|PARKING|APRON|PLATAFORMA|RAMPA|PUERTA|HANGAR)( |$)/.test(t);
     return { type: 'taxi', to: toRamp ? 'ramp' : 'runway', viaBravo, runway };
   }
-  if (/(^| )(CONTACT (GROUND|TOWER)|MONITOR|FREQUENCY|CONTACTE (CON )?(TIERRA|TORRE)|CONTACTO CON (TIERRA|TORRE)|LLAME A (LA )?(TIERRA|TORRE)|CAMBIE A (LA )?(TIERRA|TORRE)|CAMBIO (A|CON) (LA )?(TIERRA|TORRE)|PASE A (LA )?(TIERRA|TORRE)|CONTACTAR (TIERRA|TORRE))( |$)/.test(t)) return { type: 'contact' };
+  if (/(^| )(CONTACT (GROUND|TOWER)|MONITOR|FREQUENCY|CONTACTE (CON )?((LA |EL )?(TIERRA|TORRE|CONTROL TERRESTRE|CONTROL DE TIERRA))|CONTACTO CON (LA |EL )?(TIERRA|TORRE|CONTROL TERRESTRE)|LLAME A (LA |EL )?(TIERRA|TORRE|CONTROL TERRESTRE)|CAMBIE A (LA |EL )?(TIERRA|TORRE|CONTROL TERRESTRE)|CAMBIO (A|CON) (LA |EL )?(TIERRA|TORRE|CONTROL TERRESTRE)|PASE A (LA |EL )?(TIERRA|TORRE|CONTROL TERRESTRE)|CONTACTAR (LA |EL )?(TIERRA|TORRE|CONTROL TERRESTRE))( |$)/.test(t)) return { type: 'contact' };
   if (/(^| )(STANDBY|HOLD ON|ESPERE|ESPERA|AGUARDE|MANTENGASE)( |$)/.test(t)) return { type: 'standby' };
   if (/(^| )(ROGER|AFFIRM|ACKNOWLEDGE|COPY|RECIBIDO|COPIO|ENTENDIDO|AFIRMATIVO|CORRECTO)( |$)/.test(t)) return { type: 'ack' };
   return { type: 'unknown' };
@@ -407,17 +504,18 @@ export function pickBestTranscript(candidates, aircraft = []) {
 }
 
 export const phrase = {
+  // ICAO Doc 4444, 12.3.4.7: TAXI TO HOLDING POINT [number] RUNWAY (number) VIA (route)
   taxi: (ac, geo, lang = 'en') => {
     const r = spokenRunway(geo.runway, lang);
     if (lang === 'es') {
       return {
-        atc: `${ac.callsign}, ruede a la pista ${r} por alfa, alto antes de la pista ${r}.`,
-        pilot: `Ruedo a la pista ${r} por alfa, alto antes, ${ac.callsign}.`,
+        atc: `${ac.callsign}, ruede a punto de espera pista ${r} vía alfa.`,
+        pilot: `Ruedo a punto de espera pista ${r} vía alfa, ${ac.callsign}.`,
       };
     }
     return {
-      atc: `${ac.callsign}, taxi to runway ${r} via alpha, hold short runway ${r}.`,
-      pilot: `Taxi to runway ${r} via alpha, hold short, ${ac.callsign}.`,
+      atc: `${ac.callsign}, taxi to holding point runway ${r} via alpha.`,
+      pilot: `Taxi to holding point runway ${r} via alpha, ${ac.callsign}.`,
     };
   },
   taxiRamp: (ac, gate, lang = 'en') => ({
@@ -428,39 +526,48 @@ export const phrase = {
       ? `Ruedo a la plataforma ${gate.id}, ${ac.callsign}.`
       : `Taxi to the ${gate.id} ramp, ${ac.callsign}.`,
   }),
+  // ICAO Doc 4444, 12.3.4.8: HOLD SHORT OF RUNWAY (number) / readback HOLDING
+  // SHORT OF RUNWAY (number). Spanish: MANTENGA FUERA DE PISTA (number) /
+  // readback MANTENGO FUERA.
   holdShort: (ac, geo, lang = 'en') => {
     const r = spokenRunway(geo.runway, lang);
     return {
       atc: lang === 'es'
-        ? `${ac.callsign}, alto antes de la pista ${r}.`
+        ? `${ac.callsign}, mantenga fuera de pista ${r}.`
         : `${ac.callsign}, hold short of runway ${r}.`,
       pilot: lang === 'es'
-        ? `Alto antes de la pista ${r}, ${ac.callsign}.`
+        ? `Mantengo fuera de pista ${r}, ${ac.callsign}.`
         : `Holding short of runway ${r}, ${ac.callsign}.`,
     };
   },
+  // ICAO Doc 4444, 12.3.4.10: LINE UP AND WAIT RUNWAY (number). Spanish (Doc
+  // 4444 ES / MGTAM): RUEDE A POSICIÓN Y MANTENGA PISTA (number).
   lineUp: (ac, geo, lang = 'en') => {
     const r = spokenRunway(geo.runway, lang);
     return {
       atc: lang === 'es'
-        ? `${ac.callsign}, alinéese y espere pista ${r}.`
+        ? `${ac.callsign}, ruede a posición y mantenga pista ${r}.`
         : `${ac.callsign}, line up and wait runway ${r}.`,
       pilot: lang === 'es'
-        ? `Alineado y esperando pista ${r}, ${ac.callsign}.`
+        ? `Ruedo a posición y mantengo pista ${r}, ${ac.callsign}.`
         : `Line up and wait runway ${r}, ${ac.callsign}.`,
     };
   },
+  // ICAO Doc 4444, 12.3.4.11: RUNWAY (number) CLEARED FOR TAKE-OFF. Spanish:
+  // PISTA (number) AUTORIZADO A DESPEGAR.
   takeoff: (ac, geo, lang = 'en') => {
     const r = spokenRunway(geo.runway, lang);
     return {
       atc: lang === 'es'
-        ? `${ac.callsign}, pista ${r}, autorizado para despegar.`
+        ? `${ac.callsign}, pista ${r}, autorizado a despegar.`
         : `${ac.callsign}, runway ${r}, cleared for takeoff.`,
       pilot: lang === 'es'
-        ? `Autorizado para despegar pista ${r}, ${ac.callsign}.`
+        ? `Autorizado a despegar pista ${r}, ${ac.callsign}.`
         : `Cleared for takeoff runway ${r}, ${ac.callsign}.`,
     };
   },
+  // ICAO Doc 4444, 12.3.4.16: RUNWAY (number) CLEARED TO LAND. Spanish:
+  // PISTA (number) AUTORIZADO PARA ATERRIZAR.
   land: (ac, geo, lang = 'en') => {
     const r = spokenRunway(geo.runway, lang);
     return {
@@ -472,44 +579,60 @@ export const phrase = {
         : `Cleared to land runway ${r}, ${ac.callsign}.`,
     };
   },
+  // ICAO Doc 4444, 12.3.4.18: GO AROUND / readback GOING AROUND. Spanish
+  // (Doc 4444 ES / MGTAM): IDA AL AIRE / IDA AL AIRE.
   goAround: (ac, lang = 'en') => ({
     atc: lang === 'es'
-      ? `${ac.callsign}, frustrada, repito, frustrada.`
+      ? `${ac.callsign}, ida al aire, repito, ida al aire.`
       : `${ac.callsign}, go around, I say again, go around.`,
-    pilot: lang === 'es' ? `Frustrada, ${ac.callsign}.` : `Going around, ${ac.callsign}.`,
+    pilot: lang === 'es' ? `Ida al aire, ${ac.callsign}.` : `Going around, ${ac.callsign}.`,
   }),
+  // ICAO Doc 4444, 12.3.1.4: CONTACT (unit) (frequency). Spanish (MGTAM):
+  // CONTACTE CONTROL TERRESTRE (frecuencia).
   contactGround: (ac, lang = 'en') => ({
     atc: lang === 'es'
-      ? `${ac.callsign}, contacte tierra 121.7.`
+      ? `${ac.callsign}, contacte control terrestre 121.7.`
       : `${ac.callsign}, contact ground 121.7.`,
-    pilot: lang === 'es' ? `Cambio a tierra, ${ac.callsign}.` : `Over to ground, ${ac.callsign}.`,
+    pilot: lang === 'es' ? `Control terrestre 121.7, ${ac.callsign}.` : `Ground 121.7, ${ac.callsign}.`,
   }),
   continueTaxi: (ac, lang = 'en') => ({
     atc: lang === 'es' ? `${ac.callsign}, continúe el rodaje.` : `${ac.callsign}, continue taxi.`,
     pilot: lang === 'es' ? `Continúo el rodaje, ${ac.callsign}.` : `Continuing taxi, ${ac.callsign}.`,
   }),
+  // ICAO Doc 4444, 12.3.4.11: an aircraft that has started its takeoff roll is
+  // stopped with STOP IMMEDIATELY (readback STOPPING); Spanish: ABORTE DESPEGUE
+  // (readback ABORTANDO).
   cancelTakeoff: (ac, lang = 'en') => ({
     atc: lang === 'es'
-      ? `${ac.callsign}, cancele el despegue, deténgase.`
-      : `${ac.callsign}, cancel takeoff clearance, stop straight ahead.`,
-    pilot: lang === 'es' ? `Deteniéndome, ${ac.callsign}.` : `Stopping, ${ac.callsign}.`,
+      ? `${ac.callsign}, aborte despegue, repito, aborte despegue.`
+      : `${ac.callsign}, stop immediately, I say again stop immediately.`,
+    pilot: lang === 'es' ? `Abortando, ${ac.callsign}.` : `Stopping, ${ac.callsign}.`,
   }),
-  initialTaxi: (ac, gate, atis, lang = 'en') => (lang === 'es'
-    ? `Tierra, ${ac.callsign} en ${gate.id}, listo para rodar con información ${atis}.`
-    : `Ground, ${ac.callsign} at ${gate.id}, ready to taxi with information ${atis}.`),
-  initialInbound: (ac, nm, direction, atis, lang = 'en') => (lang === 'es'
-    ? `Torre, ${ac.callsign}, ${nm} millas al ${direction === 'east' ? 'este' : 'oeste'}, entrando para aterrizar con información ${atis}.`
-    : `Tower, ${ac.callsign}, ${nm} miles ${direction}, inbound for landing with information ${atis}.`),
+  initialTaxi: (ac, gate, atis, lang = 'en') => {
+    const info = spokenAtis(atis, lang);
+    return lang === 'es'
+      ? `Tierra, ${ac.callsign} en ${gate.id}, listo para rodar con información ${info}.`
+      : `Ground, ${ac.callsign} at ${gate.id}, ready to taxi with information ${info}.`;
+  },
+  initialInbound: (ac, nm, direction, atis, lang = 'en') => {
+    const info = spokenAtis(atis, lang);
+    const distance = Math.max(1, Math.round(Number(nm) || 1));
+    if (lang === 'es') {
+      const side = direction === 'east' ? 'este' : 'oeste';
+      return `Torre, ${ac.callsign}, ${distance} ${distance === 1 ? 'milla' : 'millas'} al ${side}, con información ${info}, aproximando para aterrizar.`;
+    }
+    return `Tower, ${ac.callsign}, ${distance} ${distance === 1 ? 'mile' : 'miles'} ${direction}, inbound for landing with information ${info}.`;
+  },
   holdingShort: (ac, geo, lang = 'en') => {
     const r = spokenRunway(geo.runway, lang);
     return lang === 'es'
-      ? `Torre, ${ac.callsign} en el punto de espera de la pista ${r}, listo para salir.`
+      ? `Torre, ${ac.callsign} en el punto de espera de la pista ${r}, listo para despegar.`
       : `Tower, ${ac.callsign} holding short runway ${r}, ready for departure.`;
   },
   landed: (ac, geo, gate, lang = 'en') => {
     const r = spokenRunway(geo.runway, lang);
     return lang === 'es'
-      ? `Tierra, ${ac.callsign}, pista ${r} despejada, ruedo a la plataforma ${gate.id}.`
-      : `Ground, ${ac.callsign}, runway ${r} clear, taxi to the ${gate.id} ramp.`;
+      ? `Tierra, ${ac.callsign}, pista ${r} libre, ruedo a la plataforma ${gate.id}.`
+      : `Ground, ${ac.callsign}, runway ${r} vacated, taxi to the ${gate.id} ramp.`;
   },
 };

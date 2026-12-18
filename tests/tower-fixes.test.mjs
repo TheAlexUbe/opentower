@@ -359,20 +359,21 @@ console.log('OpenTower phonetic-callsign checks passed');
   dep.phase = 'holding';
   dep.route = [];
   dep.routeIdx = 0;
-  const hold = e.command('N123AB alto antes de la pista dos siete');
+  const hold = e.command('N123AB mantenga fuera de pista dos siete');
   assert.equal(hold.ok, true, 'Spanish hold short accepted');
-  assert.ok(/alto antes de la pista dos siete/i.test(hold.atc));
+  assert.ok(/mantenga fuera de pista dos siete/i.test(hold.atc));
+  assert.ok(/mantengo fuera de pista dos siete/i.test(hold.pilot));
 
   dep.phase = 'holding';
-  const lineUp = e.command('N123AB alinéese y espere');
+  const lineUp = e.command('N123AB ruede a posición y mantenga pista 27');
   assert.equal(lineUp.ok, true, 'Spanish line up accepted');
   assert.equal(dep.phase, 'lineup');
-  assert.ok(/alinéese y espere pista dos siete/i.test(lineUp.atc));
+  assert.ok(/ruede a posición y mantenga pista dos siete/i.test(lineUp.atc));
 
   dep.phase = 'lined_up';
-  const takeoff = e.command('N123AB autorizado para despegar');
+  const takeoff = e.command('N123AB autorizado a despegar');
   assert.equal(takeoff.ok, true, 'Spanish takeoff clearance accepted');
-  assert.ok(/autorizado para despegar pista dos siete/i.test(takeoff.pilot));
+  assert.ok(/autorizado a despegar pista dos siete/i.test(takeoff.pilot));
 
   const arrival = e.spawn('arrival', { callsign: 'N456CD' });
   assert.ok(arrival, 'Spanish arrival spawned');
@@ -385,9 +386,10 @@ console.log('OpenTower phonetic-callsign checks passed');
   assert.ok(/pista dos siete, autorizado para aterrizar/i.test(land.atc));
   assert.ok(/autorizado para aterrizar pista dos siete/i.test(land.pilot));
 
-  const go = e.command(`${arrival.callsign} frustrada`);
+  const go = e.command(`${arrival.callsign} ida al aire`);
   assert.equal(go.ok, true, 'Spanish go-around accepted');
   assert.equal(arrival.phase, 'goAround');
+  assert.ok(/ida al aire/i.test(go.pilot), 'Spanish go-around readback');
 }
 
 console.log('OpenTower Spanish radio checks passed');

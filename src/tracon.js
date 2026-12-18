@@ -2,7 +2,7 @@
 // Original implementation; shares only type/airport data with the tower mode.
 
 import { AIRPORT, TYPES, AIRLINES, GA_TYPES, DIFFICULTIES, runwayGeometry } from './config.js';
-import { findAddressee, normalize, spokenRunway } from './phraseology.js';
+import { findAddressee, normalize, spokenAltitude, spokenRunway } from './phraseology.js';
 import { runwayForWind } from './weather.js';
 
 const NM = 1852;
@@ -12,6 +12,7 @@ const FINAL_DIST = 9 * NM;
 const APPROACH_TIMEOUT = 45; // seconds cleared without establishing
 const GO_AROUND_SECONDS = 10; // climb-out before leaving the frequency
 const RADAR_LIMIT = 24 * NM; // no arrival may orbit outside the scope forever
+const CENTER_FREQ = '128.6'; // Copper Center, handoff beyond 15 NM
 
 /** "1 call" / "2 calls" without the placeholder "(s)" the UI used to show. */
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -289,8 +290,8 @@ export class TraconEngine {
       this.call(
         ac,
         this.lang === 'es'
-          ? `Salida, ${callsign}, ascendiendo ${Math.round(ac.alt)} para ${Math.round(ac.assignedAlt)}, rumbo ${pad3(hdg)}.`
-          : `Departure, ${callsign}, climbing ${Math.round(ac.alt)} for ${Math.round(ac.assignedAlt)}, heading ${pad3(hdg)}.`,
+          ? `Salida, ${callsign}, ascendiendo ${spokenAltitude(ac.alt, 'es')} para ${spokenAltitude(ac.assignedAlt, 'es')}, rumbo ${pad3(hdg)}.`
+          : `Departure, ${callsign}, climbing ${spokenAltitude(ac.alt, 'en')} for ${spokenAltitude(ac.assignedAlt, 'en')}, heading ${pad3(hdg)}.`,
         'checkin',
         'APP',
       );
@@ -327,14 +328,14 @@ export class TraconEngine {
       call: null,
       spawnedAt: this.t,
       doneAt: null,
-      inboundNm: Math.round((distance / NM) * 10) / 10,
+      inboundNm: Math.round(distance / NM),
     };
     this.aircraft.push(ac);
     this.call(
       ac,
       this.lang === 'es'
-        ? `Aproximación, ${callsign}, ${ac.inboundNm} millas al ${compass(radial, this.lang)}, ${Math.round(alt)}, entrando.`
-        : `Approach, ${callsign}, ${ac.inboundNm} miles ${compass(radial, this.lang)}, ${Math.round(alt)}, inbound.`,
+        ? `Aproximación, ${callsign}, ${ac.inboundNm} millas al ${compass(radial, this.lang)}, ${spokenAltitude(alt, 'es')} pies, entrando.`
+        : `Approach, ${callsign}, ${ac.inboundNm} miles ${compass(radial, this.lang)}, ${spokenAltitude(alt, 'en')} feet, inbound.`,
       'checkin',
       'APP',
     );
@@ -434,8 +435,8 @@ export class TraconEngine {
             this.log(
               'SYS',
               this.lang === 'es'
-                ? `${ac.callsign} establecido en la final ${spokenRunway(this.activeRunway, this.lang)}.`
-                : `${ac.callsign} established on the ${spokenRunway(this.activeRunway)} final.`,
+                ? `${ac.callsign} establecido en la aproximación final pista ${spokenRunway(this.activeRunway, this.lang)}.`
+                : `${ac.callsign} established on the runway ${spokenRunway(this.activeRunway)} final approach.`,
               'APP',
             );
           }
@@ -587,7 +588,8 @@ export class TraconEngine {
       if (!started) return this.unable(ac, 'no approach to abandon');
       return {
         ok: true,
-        atc: es ? `${ac.callsign}, frustrada.` : `${ac.callsign}, going around.`,
+        atc: es ? `${ac.callsign}, ida al aire.` : `${ac.callsign}, go around.`,
+        pilot: es ? `Ida al aire, ${ac.callsign}.` : `Going around, ${ac.callsign}.`,
         aircraft: ac,
       };
     }
@@ -604,7 +606,7 @@ export class TraconEngine {
       return this.ok(
         ac,
         es ? `${ac.callsign}, contacte torre ${AIRPORT.tower}.` : `${ac.callsign}, contact tower ${AIRPORT.tower}.`,
-        es ? `Cambio a torre, ${ac.callsign}.` : `Over to tower, ${ac.callsign}.`,
+        es ? `Torre ${AIRPORT.tower}, ${ac.callsign}.` : `Tower ${AIRPORT.tower}, ${ac.callsign}.`,
       );
     }
 
@@ -617,14 +619,17 @@ export class TraconEngine {
       this.stats.served += 1;
       return this.ok(
         ac,
-        es ? `${ac.callsign}, contacte centro.` : `${ac.callsign}, contact center.`,
-        es ? `Cambio a centro, ${ac.callsign}.` : `Over to center, ${ac.callsign}.`,
+        es ? `${ac.callsign}, contacte centro ${CENTER_FREQ}.` : `${ac.callsign}, contact center ${CENTER_FREQ}.`,
+        es ? `Centro ${CENTER_FREQ}, ${ac.callsign}.` : `Center ${CENTER_FREQ}, ${ac.callsign}.`,
       );
     }
 
-    if (/(^| )(CLEARED (ILS|APPROACH|VISUAL)|AUTORIZADO (PARA |A )?(EL |LA )?(ILS|APROXIMACION|VISUAL))( |$)/.test(t)) {
+    if (/(^| )(CLEARED (FOR )?(THE )?(ILS|APPROACH|VISUAL)|AUTORIZADO (PARA |A )?(EL |LA )?(APROXIMACION|ILS|VISUAL))( |$)/.test(t)) {
       if (ac.kind !== 'arrival') return this.clearanceError(ac, 'approach clearance is for arrivals');
       if (ac.handed) return this.unable(ac, 'already handed off');
+      const stated = t.match(/(?:RUNWAY|PISTA) (09|9|27|TWO SEVEN|DOS SIETE|VEINTISIETE|ZERO NINE|OH NINE|CERO NINE|NUEVE)(?: |$)/);
+      const asked = stated ? (/27|SIETE/.test(stated[1]) ? '27' : '09') : null;
+      if (asked && asked !== this.activeRunway) return this.unable(ac, `active runway is ${this.activeRunway}`);
       const loc = localizerOffset(ac, this.geo);
       if (loc.along <= 0 || loc.along > 12 * NM) return this.unable(ac, 'not on the approach course');
       if (angleDiff(ac.hdg, loc.landing) > 45) return this.unable(ac, 'not aligned with the final');
@@ -634,8 +639,8 @@ export class TraconEngine {
       ac.assignedAlt = Math.min(ac.alt, AIRPORT.elevation + 3000);
       return this.ok(
         ac,
-        es ? `${ac.callsign}, autorizado ILS pista ${runway}.` : `${ac.callsign}, cleared ILS runway ${runway}.`,
-        es ? `Autorizado ILS pista ${runway}, ${ac.callsign}.` : `Cleared ILS runway ${runway}, ${ac.callsign}.`,
+        es ? `${ac.callsign}, autorizado aproximación ILS pista ${runway}.` : `${ac.callsign}, cleared ILS approach runway ${runway}.`,
+        es ? `Autorizado aproximación ILS pista ${runway}, ${ac.callsign}.` : `Cleared ILS approach runway ${runway}, ${ac.callsign}.`,
       );
     }
 
@@ -666,32 +671,34 @@ export class TraconEngine {
       );
     }
 
-    const alt = t.match(/(?:MAINTAIN|DESCEND(?: AND MAINTAIN)?|CLIMB(?: AND MAINTAIN)?|MANTENGA|MANTENER|DESCIENDA(?: Y MANTENGA)?(?: A)?|DESCENDER(?: Y MANTENER)?(?: A)?|BAJE(?: Y MANTENGA)?(?: A)?|SUBA(?: Y MANTENGA)?(?: A)?|ASCIENDA(?: Y MANTENGA)?(?: A)?|ASCENDER(?: Y MANTENER)?(?: A)?) (\d{3,5})/);
-    if (alt) {
-      const value = Number(alt[1]);
-      if (value < 1000 || value > 12000) return this.unable(ac, 'altitude out of range');
-      ac.assignedAlt = value;
-      const down = value < ac.alt;
-      return this.ok(
-        ac,
-        es
-          ? `${ac.callsign}, ${down ? 'descienda y mantenga' : 'ascienda y mantenga'} ${value}.`
-          : `${ac.callsign}, ${down ? 'descend and maintain' : 'climb and maintain'} ${value}.`,
-        es
-          ? `${down ? 'Desciendo' : 'Asciendo'} y mantengo ${value}, ${ac.callsign}.`
-          : `${down ? 'Descend' : 'Climb'} and maintain ${value}, ${ac.callsign}.`,
-      );
-    }
-
-    const speed = t.match(/(?:SPEED|VELOCIDAD) (\d{2,3})/);
+    // Speed before altitude: "maintain 180 knots" must not be read as 180 ft.
+    const speed = t.match(/(?:^| )(?:MAINTAIN|SPEED|REDUCE SPEED TO|INCREASE SPEED TO|MANTENGA|VELOCIDAD|REDUZCA VELOCIDAD A|AUMENTE VELOCIDAD A) (\d{2,3})(?: KNOTS| NUDOS| KTS)?(?: |$)/);
     if (speed) {
       const value = Number(speed[1]);
       if (value < 120 || value > 300) return this.unable(ac, 'speed out of range');
       ac.assignedSpeed = value;
       return this.ok(
         ac,
-        es ? `${ac.callsign}, velocidad ${value}.` : `${ac.callsign}, speed ${value}.`,
-        es ? `Velocidad ${value}, ${ac.callsign}.` : `Speed ${value}, ${ac.callsign}.`,
+        es ? `${ac.callsign}, mantenga ${value} nudos.` : `${ac.callsign}, maintain ${value} knots.`,
+        es ? `Mantengo ${value} nudos, ${ac.callsign}.` : `Maintain ${value} knots, ${ac.callsign}.`,
+      );
+    }
+
+    const alt = t.match(/(?:MAINTAIN|DESCEND(?: AND MAINTAIN| TO)?|CLIMB(?: AND MAINTAIN| TO)?|MANTENGA|MANTENER|DESCIENDA(?: Y MANTENGA| A)?|DESCENDER(?: Y MANTENER| A)?|BAJE(?: Y MANTENGA| A)?|SUBA(?: Y MANTENGA| A)?|ASCIENDA(?: Y MANTENGA| A)?|ASCENDER(?: Y MANTENER| A)?) (\d{3,5})(?!\d)/);
+    if (alt) {
+      const value = Number(alt[1]);
+      if (value < 1000 || value > 12000) return this.unable(ac, 'altitude out of range');
+      ac.assignedAlt = value;
+      const down = value < ac.alt;
+      const words = spokenAltitude(value, es ? 'es' : 'en');
+      return this.ok(
+        ac,
+        es
+          ? `${ac.callsign}, ${down ? 'descienda' : 'ascienda'} y mantenga ${words}.`
+          : `${ac.callsign}, ${down ? 'descend' : 'climb'} and maintain ${words}.`,
+        es
+          ? `${down ? 'Desciendo' : 'Asciendo'} y mantengo ${words}, ${ac.callsign}.`
+          : `${down ? 'Descend' : 'Climb'} and maintain ${words}, ${ac.callsign}.`,
       );
     }
 
@@ -724,6 +731,8 @@ export class TraconEngine {
 
   reason(why) {
     if (this.lang !== 'es') return why;
+    const active = why.match(/^active runway is (\d+)$/);
+    if (active) return `la pista activa es ${active[1]}`;
     return REASONS_ES[why] || why;
   }
 

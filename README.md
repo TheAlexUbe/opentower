@@ -78,16 +78,32 @@ aparecen en el debrief.
 
 | Situación | Transmisión |
 |---|---|
-| Salida en puerta | `N123AB taxi to runway 27` |
-| Salida en puerta | `N123AB taxi to runway 27 via alpha` |
-| Espera | `N123AB hold short of runway 27` |
-| En el punto de espera | `N123AB line up and wait` |
-| Alineado | `N123AB cleared for takeoff` |
-| Llegada en final | `CMX123 cleared to land` |
+| Salida en puerta | `N123AB taxi to holding point runway 27 via alpha` |
+| Espera activa | `N123AB hold short of runway 27` |
+| En el punto de espera | `N123AB line up and wait runway 27` |
+| Alineado | `N123AB runway 27 cleared for takeoff` |
+| Despegue en carrera | `N123AB stop immediately` |
+| Llegada en final | `CMX123 runway 27 cleared to land` |
 | Llegada en final | `CMX123 go around` |
 | Tras aterrizar | `N123AB taxi to the ramp` |
 | Rodaje | `N123AB continue taxi` |
 | Radio | `N123AB say again`, `N123AB standby`, `N123AB roger` |
+
+### Fraseología
+
+Las transmisiones ATC y los readbacks siguen la fraseología del **OACI Doc 4444
+(PANS-ATM), capítulo 12**; en español, la transposición oficial del **MGTAM**
+(México): `RUEDE A PUNTO DE ESPERA`, `MANTENGA FUERA DE PISTA`,
+`RUEDE A POSICIÓN Y MANTENGA`, `AUTORIZADO A DESPEGAR`, `AUTORIZADO PARA
+ATERRIZAR`, `IDA AL AIRE`, `STOP IMMEDIATELY` / `ABORTE DESPEGUE` para detener
+una carrera de despegue, y las altitudes se dicen en palabras (`tres mil
+quinientos`), no dígito a dígito. Las distancias se notifican en millas enteras,
+el designador ATIS se deletrea (`información Bravo`) y los readbacks repiten
+siempre pista, punto de espera y rumbo/velocidad/nivel.
+
+El parser es tolerante y sigue aceptando variantes regionales habituales que no
+se usan en la salida canónica: `alto antes de la pista`, `alinéese y espere`,
+`frustrada`, `autorizado para despegar`, `cancele el despegue` y `velocidad 180`.
 
 ### Radio en español
 
@@ -109,24 +125,26 @@ típicas del reconocimiento de voz (`Charly`, `Maik`, `Wiski`, `Fox Trot`,
 
 | Situación | Transmisión en español |
 |---|---|
-| Salida en puerta | `N123AB ruede a la pista 27 por alfa` |
-| Indicativo deletreado | `N uno dos tres alfa bravo, ruede a la pista 27` |
-| Espera | `N123AB alto antes de la pista 27` |
-| En el punto de espera | `N123AB alinéese y espere` |
-| Alineado | `N123AB autorizado para despegar` |
+| Salida en puerta | `N123AB ruede a punto de espera pista 27 vía alfa` |
+| Indicativo deletreado | `N uno dos tres alfa bravo, ruede a punto de espera pista 27` |
+| Espera activa | `N123AB mantenga fuera de pista 27` |
+| En el punto de espera | `N123AB ruede a posición y mantenga pista 27` |
+| Alineado | `N123AB autorizado a despegar` |
+| Despegue en carrera | `N123AB aborte despegue` |
 | Llegada en final | `CMX123 autorizado para aterrizar` |
-| Frustrada | `CMX123 frustrada` |
+| Ida al aire | `CMX123 ida al aire` |
 | Tras aterrizar | `N123AB ruede a la plataforma` |
-| Cruce de la 12 | `N123AB cruce la pista 12` |
+| Cruce de la 12 | `N123AB cruce pista 12` |
 | Radio | `N123AB repita`, `N123AB espere`, `N123AB recibido` |
 
 En Approach: `gire a la izquierda`, `descienda y mantenga 3000`,
-`velocidad 180`, `autorizado ILS`, `contacte torre`, `contacte centro`.
+`mantenga 180 nudos`, `autorizado aproximación ILS pista 27`, `contacte torre`,
+`contacte centro`.
 
 ### Pista 12 y ramal norte
 
 Las puertas **N1/N2** están al otro lado de la inactiva **12/30**. Al llegar al
-punto de espera, la aeronave llama *"holding short runway one two"*. Autoriza el
+punto de espera, la aeronave llama *"holding short of runway one two"*. Autoriza el
 cruce con:
 
 ```
@@ -148,14 +166,14 @@ establecerlas en la final antes de 4 NM.
 | Acción | Transmisión |
 |---|---|
 | Viraje | `CMX123 turn left`, `CMX123 turn right` |
-| Rumbo | `CMX123 fly heading 270` |
-| Altitud | `CMX123 descend and maintain 3000` |
-| Ascenso | `CMX123 climb and maintain 6000` |
-| Velocidad | `CMX123 speed 180` |
-| Aproximación | `CMX123 cleared ILS` |
+| Rumbo | `CMX123 heading 270` |
+| Altitud | `CMX123 descend and maintain 3000`, `CMX123 descend to 3000` |
+| Ascenso | `CMX123 climb and maintain 6000`, `CMX123 climb to 6000` |
+| Velocidad | `CMX123 maintain 180 knots` |
+| Aproximación | `CMX123 cleared ILS approach runway 27` |
 | Handoff | `CMX123 contact tower` |
 | Salida | `CMX123 contact center` |
-| Frustrada | `CMX123 go around` |
+| Ida al aire | `CMX123 go around` |
 
 La aproximación exige estar a menos de 12 NM y dentro del localizador (1,5 NM laterales, 20°); si te desvías más de 2,5 NM, el piloto se va al aire.
 Una vez establecida, la aeronave sigue la senda de 3°. Si no la autorizas antes
@@ -241,6 +259,7 @@ src/
 tests/engine.test.mjs
 tests/tower-fixes.test.mjs
 tests/tracon.test.mjs
+tests/phraseology.test.mjs
 tests/i18n.test.mjs
 tests/ui-state.test.mjs
 tests/regressions.test.mjs
@@ -285,13 +304,14 @@ Cubren parser, geometría, salida y llegada completas, puntuación, escenarios,
 cruce de la pista 12 con cerrojo de ocupación, modo TRACON (go-around, localizador,
 vector, descenso, ILS y handoff), cancelación de despegue, hold short, validación
 de pista, inset de final, estado de escenarios, puntuación sin llamadas
-respondidas, handoffs por distancia, i18n EN/ES, fraseología fonética en inglés y
-español, radio en español, diagnóstico de voz, TTS fonético, eventos STT,
-arquitectura de módulos y el controlador de voz. Incluye un bot de 300 s para
-detectar bloqueos, regresiones de conflictos/señalización, integridad de assets
-PWA, layout móvil en 320×568 y landscape, y smoke tests reales: cargar, empezar,
-generar tráfico, vectorizar, autorizar ILS, entregar a torre, aterrizar y
-recargar la app sin conexión.
+respondidas, handoffs por distancia, fraseología OACI/MGTAM en inglés y español
+(frases canónicas, readbacks, formas habladas y variantes aceptadas), i18n EN/ES,
+fraseología fonética en inglés y español, radio en español, diagnóstico de voz,
+TTS fonético, eventos STT, arquitectura de módulos y el controlador de voz.
+Incluye un bot de 300 s para detectar bloqueos, regresiones de conflictos/señalización,
+integridad de assets PWA, layout móvil en 320×568 y landscape, y smoke tests reales:
+cargar, empezar, generar tráfico, vectorizar, autorizar ILS, entregar a torre,
+aterrizar y recargar la app sin conexión.
 
 ## Alcance
 
@@ -320,7 +340,7 @@ un issue público.
 
 ## Versión
 
-Versión actual: **1.0.0**. El historial está en [`CHANGELOG.md`](CHANGELOG.md) y
+Versión actual: **1.3.0**. El historial está en [`CHANGELOG.md`](CHANGELOG.md) y
 las notas de cada versión en
 [GitHub Releases](https://github.com/TheAlexUbe/opentower/releases).
 

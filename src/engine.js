@@ -32,7 +32,7 @@ const REASONS_ES = {
   'taxi to the ramp is required after landing': 'se requiere rodar a la plataforma después de aterrizar',
   'taxi is not available in your current state': 'el rodaje no está disponible en su estado actual',
   'not holding short of runway one two': 'no está en el punto de espera de la pista uno dos',
-  'runway one two occupied, hold short': 'pista uno dos ocupada; manténgase antes',
+  'runway one two occupied, hold short': 'pista uno dos ocupada; mantenga fuera de pista uno dos',
   'use cancel takeoff to stop the roll': 'use cancelar despegue para detener la carrera',
   'not available in your current state': 'no disponible en su estado actual',
   'not holding short of that runway': 'no está en el punto de espera de esa pista',
@@ -327,7 +327,7 @@ export class SimEngine {
       crossCleared: false,
       crossPrevPhase: null,
       crossingDirection: 0,
-      inboundNm: Math.max(1, Math.round((finalDistance / 1852) * 10) / 10),
+      inboundNm: Math.max(1, Math.round(finalDistance / 1852)),
     };
     this.aircraft.push(ac);
     this.call(ac, phrase.initialInbound(ac, ac.inboundNm, this.geo.dir === -1 ? 'east' : 'west', this.atis, this.lang), 'inbound', 'TWR');
@@ -481,7 +481,7 @@ export class SimEngine {
             ac,
             this.lang === 'es'
               ? `Torre, ${ac.callsign} en el punto de espera de la pista uno dos.`
-              : `Tower, ${ac.callsign} holding short runway one two.`,
+              : `Tower, ${ac.callsign} holding short of runway one two.`,
             'crossing',
             'TWR',
           );
@@ -616,10 +616,10 @@ export class SimEngine {
       this.incident(
         'deviation',
         this.lang === 'es'
-          ? `${ac.callsign} frustró la aproximación: sin autorización de aterrizaje.`
+          ? `${ac.callsign} ida al aire: sin autorización de aterrizaje.`
           : `${ac.callsign} went around: no landing clearance.`,
       );
-      this.log('PILOT', this.lang === 'es' ? `Frustrada, ${ac.callsign}.` : `Going around, ${ac.callsign}.`, 'TWR');
+      this.log('PILOT', this.lang === 'es' ? `Ida al aire, ${ac.callsign}.` : `Going around, ${ac.callsign}.`, 'TWR');
       return;
     }
     if (ac.clearedLand && gap < 450 && this.runwayOccupants(ac).length > 0) {
@@ -629,10 +629,10 @@ export class SimEngine {
       this.incident(
         'deviation',
         this.lang === 'es'
-          ? `${ac.callsign} frustró la aproximación: pista ocupada.`
+          ? `${ac.callsign} ida al aire: pista ocupada.`
           : `${ac.callsign} went around: runway occupied.`,
       );
-      this.log('PILOT', this.lang === 'es' ? `Frustrada, pista ocupada, ${ac.callsign}.` : `Going around, runway occupied, ${ac.callsign}.`, 'TWR');
+      this.log('PILOT', this.lang === 'es' ? `Ida al aire, pista ocupada, ${ac.callsign}.` : `Going around, runway occupied, ${ac.callsign}.`, 'TWR');
       return;
     }
     if (gap < 15) {
@@ -731,12 +731,9 @@ export class SimEngine {
     const gate = ac.gate || freeGate(this.aircraft) || AIRPORT.gates[0];
     ac.gate = gate;
     const exitX = this.nearestRunwayExit(ac);
-    ac.route = [
-      { x: exitX, y: 0 },
-      { x: exitX, y: AIRPORT.alphaArrY },
-      { x: gate.x, y: AIRPORT.alphaArrY },
-      { x: gate.x, y: gate.y },
-    ];
+    // Reuse the arrival exit route so a north-ramp aircraft also holds short of
+    // (and gets cleared across) inactive runway 12 instead of cutting across it.
+    ac.route = [{ x: exitX, y: 0 }, ...routeExitToGate(exitX, gate)];
     ac.routeIdx = 0;
     ac.phase = 'abortTaxi';
     ac.abortedStoppedAt = null;
@@ -973,10 +970,10 @@ export class SimEngine {
         ac.crossPrevPhase = null;
         return this.ok(ac, {
           atc: this.lang === 'es'
-            ? `${ac.callsign}, cruce la pista uno dos.`
+            ? `${ac.callsign}, cruce pista uno dos.`
             : `${ac.callsign}, cross runway one two.`,
           pilot: this.lang === 'es'
-            ? `Cruzo la pista uno dos, ${ac.callsign}.`
+            ? `Cruzo pista uno dos, ${ac.callsign}.`
             : `Cross runway one two, ${ac.callsign}.`,
         });
       }
@@ -992,11 +989,11 @@ export class SimEngine {
           ac.holdShort = true;
           return this.ack(ac, {
             atc: this.lang === 'es'
-              ? `${ac.callsign}, alto antes de la pista uno dos.`
-              : `${ac.callsign}, hold short runway one two.`,
+              ? `${ac.callsign}, mantenga fuera de pista uno dos.`
+              : `${ac.callsign}, hold short of runway one two.`,
             pilot: this.lang === 'es'
-              ? `Alto antes de la pista uno dos, ${ac.callsign}.`
-              : `Holding short runway one two, ${ac.callsign}.`,
+              ? `Mantengo fuera de pista uno dos, ${ac.callsign}.`
+              : `Holding short of runway one two, ${ac.callsign}.`,
           });
         }
         if (ins.runway && ins.runway !== g.runway) {
@@ -1053,7 +1050,7 @@ export class SimEngine {
         this.incident(
           'deviation',
           this.lang === 'es'
-            ? `${ac.callsign} frustró la aproximación por instrucción.`
+            ? `${ac.callsign} ida al aire por instrucción.`
             : `${ac.callsign} went around on instruction.`,
         );
         return this.ok(ac, phrase.goAround(ac, this.lang));

@@ -16,8 +16,8 @@ export const STRINGS = {
     scopeTowerAria: 'Airport radar scope',
     scopeTraconAria: 'Approach radar scope',
     transmit: 'TRANSMIT',
-    cmdPlaceholder: 'e.g. CMX123 taxi to the active runway via alpha',
-    cmdPlaceholderTower: 'e.g. CMX123 taxi to runway {runway} via alpha',
+    cmdPlaceholder: 'e.g. CMX123 taxi to holding point via alpha',
+    cmdPlaceholderTower: 'e.g. CMX123 taxi to holding point runway {runway} via alpha',
     cmdPlaceholderTracon: 'e.g. CMX123 turn left heading 270',
     cmdPlaceholderTiny: 'Callsign + clearance',
     send: 'SEND',
@@ -57,7 +57,7 @@ export const STRINGS = {
     howtoSummary: 'How to play · 30-second tutorial',
     howtoHtml: `<ol>
       <li>Click a strip or aircraft.</li>
-      <li>Type the callsign and clearance: <code>N123AB taxi to the active runway</code>.</li>
+      <li>Type the callsign and clearance: <code>N123AB taxi to holding point via alpha</code>.</li>
       <li>At the hold: <code>line up and wait</code>, then <code>cleared for takeoff</code>.</li>
       <li>Inbound: <code>cleared to land</code>; after landing <code>taxi to the ramp</code>.</li>
       <li>North ramp: <code>cross runway 12</code>.</li>
@@ -136,8 +136,8 @@ export const STRINGS = {
     scopeTowerAria: 'Pantalla de radar del aeropuerto',
     scopeTraconAria: 'Pantalla de radar de aproximación',
     transmit: 'TRANSMITIR',
-    cmdPlaceholder: 'p. ej. CMX123 ruede a la pista activa por alfa',
-    cmdPlaceholderTower: 'p. ej. CMX123 ruede a la pista {runway} por alfa',
+    cmdPlaceholder: 'p. ej. CMX123 ruede a punto de espera vía alfa',
+    cmdPlaceholderTower: 'p. ej. CMX123 ruede a punto de espera pista {runway} vía alfa',
     cmdPlaceholderTracon: 'p. ej. CMX123 gire a la izquierda rumbo 270',
     cmdPlaceholderTiny: 'Indicativo + instrucción',
     send: 'ENVIAR',
@@ -177,10 +177,10 @@ export const STRINGS = {
     howtoSummary: 'Cómo jugar · tutorial de 30 segundos',
     howtoHtml: `<ol>
       <li>Haz clic en una ficha o aeronave.</li>
-      <li>Escribe indicativo y autorización: <code>N123AB ruede a la pista activa</code>.</li>
-      <li>En el punto de espera: <code>alinéese y espere</code>, luego <code>autorizado para despegar</code>.</li>
+      <li>Escribe indicativo y autorización: <code>N123AB ruede a punto de espera vía alfa</code>.</li>
+      <li>En el punto de espera: <code>ruede a posición y mantenga</code>, luego <code>autorizado a despegar</code>.</li>
       <li>Llegada: <code>autorizado para aterrizar</code>; después <code>ruede a la plataforma</code>.</li>
-      <li>Ramal norte: <code>cruce la pista 12</code>.</li>
+      <li>Ramal norte: <code>cruce pista 12</code>.</li>
       <li>TRACON: vectorizar → descender → <code>autorizado ILS</code> → <code>contacte torre</code>.</li>
       <li><b>MIC</b> (M) para voz, <b>V</b> silencia a los pilotos.</li>
     </ol>`,
