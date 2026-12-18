@@ -40,7 +40,7 @@ typography:
     letterSpacing: "0em"
   label:
     fontFamily: "ui-monospace, SFMono-Regular, Cascadia Mono, Menlo, Consolas, monospace"
-    fontSize: "10px"
+    fontSize: "11px"
     fontWeight: 400
     lineHeight: 1.2
     letterSpacing: "1.6px"
@@ -186,9 +186,9 @@ that exists on a radar screen rather than as interface text.
   score figures.
 - **Body** (400, 12px, line 1.45): scenario descriptions, help text, debrief.
   Longest observed measure ≈54 characters in the `lede`.
-- **Label** (mono 400, 10px, tracking 1.2–1.8px, UPPERCASE): panel headings
-  (`FLIGHT STRIPS`, `RADIO`), field labels, badges and metadata. Brand
-  micro-labels drop to 9px.
+- **Label** (mono 400, 11px, tracking 1.2–1.8px, UPPERCASE): panel headings
+  (`FLIGHT STRIPS`, `RADIO`), field labels, badges and metadata. Nothing
+  functional drops below 11px, brand micro-labels (`FREE ATC SIM`) included.
 
 ### Named Rules
 **The mono-datum rule.** Everything the controller reads or writes — callsigns,
@@ -324,9 +324,9 @@ from the same channel. No bubbles, no avatars: it is a log, not a chat.
 - **Don't** use gradients outside the top bar, the primary button and the modal.
 - **Don't** add a second decorative accent, emojis or library icons; the glyphs
   are part of the system.
-- **Don't** drop functional text below 10 px or micro-labels below 9 px: the
-  system is already at that limit and Impeccable's detector flags 10 px as a
-  legibility risk.
+- **Don't** drop functional text below 11 px or body copy below 12 px: the
+  system sits at that floor and Impeccable's detector flags anything smaller as
+  a legibility risk.
 - **Don't** turn the radio into a chat with bubbles or the strip into a card with
   a shadow.
 - **Don't** break the `1fr / 370px` split on desktop: the scope leads and the

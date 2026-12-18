@@ -28,6 +28,17 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - TRACON phraseology: *maintain 180 knots*, *descend to 3000*, *cleared ILS
   approach runway 27*, *contact center 128.6*, *go around* + *going around*.
 - Quick-command labels and tutorial in Spanish follow the same wording.
+- UI legibility pass: functional labels, badges, tab counts, panel headings and
+  strip/radio metadata sit at 11 px (was 9–10 px) and body copy (radio log,
+  hints, credit, debrief lists) at 12 px (was 10–11 px).
+- Muted helper colours `#53687d`, `#54687c` and `#4e6478` (3.2–3.5:1 contrast)
+  replaced by Gauge Gray `#7f93a7` (5.8:1+) so text meets WCAG AA on every
+  panel; the scope hint, weather hint, credit and radio timestamps benefit.
+- `DESIGN.md` label step is 11 px and its floor rule reads 11 px functional /
+  12 px body; the 3 px flight-strip state edge keeps a documented inline waiver.
+- Phone command field shows a short example placeholder (`CMX123 taxi…` /
+  `CMX123 ruede…`) instead of the clipped "Callsign + clearance".
+- Impeccable detector: 31 → 0 findings at 1280×800 and 390×844.
 
 ### Fixed
 
