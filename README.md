@@ -193,16 +193,25 @@ mínima es 3 NM / 1.000 ft.
   muestra el error y el teclado sigue disponible. El texto reconocido se envía
   como transmisión y queda registrado como `MIC:` en la radio.
 - **VOICE ON/OFF** (o tecla `V`): lee las respuestas de los pilotos con
-  `speechSynthesis`. Cada indicativo recibe su propia voz (ordenada por
-  naturalidad: se descartan las voces `eSpeak`/`compact`) y su propio tono y
-  velocidad: los pesados hablan más grave y despacio, las ligeras más agudo y
-  rápido. Solo hay una transmisión en frecuencia a la vez; las llamadas viejas
-  se descartan en lugar de acumularse.
-- **RADIO AUDIO** (panel de inicio): ruido de fondo de radio y chasquidos de
-  PTT generados con Web Audio, sin archivos de audio. El ruido se atenúa bajo
-  cada transmisión, se detiene al pausar o terminar el turno y se puede apagar
-  sin silenciar a los pilotos. Requiere un gesto del usuario: el botón de
-  empezar es el que desbloquea el audio.
+  `speechSynthesis`. Cada indicativo recibe su propia voz, siempre dentro de la
+  banda de las voces más humanas que expone el navegador (Edge *Online
+  (Natural)*, *Enhanced/Premium* y Siri de Apple, las de Google en Chrome; las
+  voces SAPI antiguas de Windows, `eSpeak`, `compact` y las de novedad de macOS
+  quedan fuera de esa banda), y su propio tono y velocidad: los pesados hablan
+  más grave y despacio, las ligeras más agudo y rápido. Cada transmisión se
+  dice por grupos de frase: se corta en las comas con una respiración de
+  110–219 ms entre grupos, el tono baja poco a poco a lo largo de la frase
+  (declinación) y cada grupo recibe un vaivén mínimo y determinista, para que
+  un readback largo no suene a una sola línea plana. Solo hay una transmisión
+  en frecuencia a la vez; las llamadas viejas se descartan en lugar de
+  acumularse.
+- **RADIO AUDIO** (panel de inicio): ruido de fondo de radio, chasquidos de
+  PTT y cola de portadora al cerrar el micrófono, generados con Web Audio, sin
+  archivos de audio. Cada pulsación varía ligeramente en duración, nivel y
+  filtro para que no suene a bucle. El ruido se atenúa bajo cada transmisión,
+  se detiene al pausar o terminar el turno y se puede apagar sin silenciar a
+  los pilotos. Requiere un gesto del usuario: el botón de empezar es el que
+  desbloquea el audio.
 - Si el navegador no soporta reconocimiento, el botón MIC queda deshabilitado.
 - No hay backend propio: el TTS usa las voces del sistema. El STT lo gestiona
   el navegador y, en Chrome/Edge, puede usar su servicio de voz; Brave no lo

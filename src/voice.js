@@ -97,10 +97,15 @@ export function preferredRadioLang(stored, browserLang = 'en') {
 // the first name that looked male; these helpers rank by how a radio pilot
 // actually sounds, then give each callsign its own voice and prosody.
 
-const NATURAL_VOICE = /(natural|neural|google|microsoft|siri|premium|enhanced|wavenet)/i;
+const NEURAL_VOICE = /(natural|neural|wavenet|premium|enhanced|siri|multilingual)/i;
 const MALE_HINT = /(david|mark|alex|guy|davis|ryan|daniel|george|jorge|diego|carlos|pablo|enrique|raul|juan|andres|lorenzo)/i;
-const ROBOTIC_VOICE = /(espeak|eSpeak|compact|pico|festival|robot|albert|zarvox|bells|trinoids|whisper)/i;
+const GOOD_CLASSIC = /(samantha|alex|karen|moira|tessa|serena|daniel|victoria|fiona|ava|zoe|evan|nathan|allison|tom|kate|oliver|susan|mónica|monica|paulina|marisol|jorge|diego|juan|carlos|soledad|luciana|valentina|camila|renata|isabela)/i;
+const ROBOTIC_VOICE = /\b(espeak|compact|pico|festival|robot|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|kathy|fred|grandma|grandpa|rocko|shelley|sandy|eddy|flo|reed)\b/i;
 const VOC_EXCLUDE = -1000;
+// Voices further than this below the best one for the language are not offered
+// to pilots: sharing the one best-sounding voice is more human than giving a
+// random callsign the old desktop SAPI or eSpeak fallback.
+const VOICE_BAND = 18;
 
 /** 32-bit FNV-1a, so a callsign always maps to the same voice. */
 function hashKey(key = '') {
@@ -128,9 +133,18 @@ export function scoreVoice(voice, lang = 'en') {
   let score = 0;
   score += vLang === want ? 40 : 20;
   const name = String(voice?.name || '');
-  if (NATURAL_VOICE.test(name)) score += 28;
-  if (MALE_HINT.test(name)) score += 18;
+  const lower = name.toLowerCase();
+  const neural = NEURAL_VOICE.test(name);
+  // Edge's "Online (Natural)", Safari's Enhanced/Premium and Siri voices are
+  // the human-sounding ones; Chrome's Google network voices come next; macOS
+  // classics (Samantha, Alex, Daniel…) are solid; old Windows SAPI voices
+  // ("Microsoft David - English (United States)", "... Desktop") are not.
+  if (neural) score += 30;
+  if (/\bgoogle\b/.test(lower)) score += 22;
+  if (GOOD_CLASSIC.test(name)) score += 14;
+  if (/(microsoft|windows)/.test(lower) && !neural && !/online/.test(lower)) score -= 26;
   if (ROBOTIC_VOICE.test(name)) score -= 80;
+  if (MALE_HINT.test(name)) score += 4;
   // Network voices are usually the good ones; local ones are usually compact.
   if (voice?.localService === false) score += 6;
   if (voice?.default) score += 3;
@@ -149,6 +163,28 @@ export function rankVoices(voices = [], lang = 'en') {
     .filter((entry) => entry.score > VOC_EXCLUDE)
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .map((entry) => entry.voice);
+}
+
+/**
+ * Voice for one callsign: pick inside the band of best-scoring human voices
+ * for the language, so pilots vary between natural voices when the browser has
+ * several (Edge Aria/Guy/Jenny, macOS Enhanced voices…) and never fall out of
+ * the band onto a robotic one.
+ *
+ * @param {Array<object>} voices - Every voice the browser exposes.
+ * @param {'en'|'es'} [lang]
+ * @param {string} [key] - Callsign, stable speaker key.
+ * @returns {object|null} The chosen voice, or null when none fits the language.
+ */
+export function castVoice(voices = [], lang = 'en', key = '') {
+  const ranked = voices
+    .map((voice) => ({ voice, score: scoreVoice(voice, lang) }))
+    .filter((entry) => entry.score > VOC_EXCLUDE)
+    .sort((a, b) => b.score - a.score);
+  if (!ranked.length) return null;
+  const top = ranked[0].score;
+  const pool = ranked.filter((entry) => entry.score >= top - VOICE_BAND);
+  return pool[pilotVoiceIndex(pool.length, key)].voice;
 }
 
 /**
@@ -203,6 +239,90 @@ export function pilotProsody(key = '', { wake, kind } = {}) {
     pitch: round(clamp(pitch, 0.62, 1.35)),
     volume: 0.9,
   };
+}
+
+/**
+ * Split one transmission where a pilot would take a breath: at the commas
+ * (never inside a spelled-out frequency or callsign), merging clauses that
+ * would be too short to sound natural and breaking clauses that run too long.
+ * Short utterances also survive engines that truncate long ones.
+ *
+ * @param {string} text - Speakable pilot line (after {@link phoneticSpeech}).
+ * @param {number} [max] - Longest chunk before it is broken at a space.
+ * @returns {string[]} One or more clauses, in order.
+ */
+export function splitTransmission(text, max = 78) {
+  const source = String(text || '').trim();
+  if (!source) return [];
+  // One breath group can run well past the merge size (a long readback clause
+  // is still said in one go); only a pathological clause is broken at spaces.
+  const hardMax = max + 60;
+  const clauses = source
+    .split(/(?<=[,;:])\s+/)
+    .filter(Boolean)
+    .flatMap((clause) => {
+      if (clause.length <= hardMax) return [clause];
+      const pieces = [];
+      let rest = clause;
+      while (rest.length > max) {
+        let cut = rest.lastIndexOf(' ', max);
+        if (cut <= 0) cut = max;
+        pieces.push(rest.slice(0, cut).trim());
+        rest = rest.slice(cut).trim();
+      }
+      if (rest) pieces.push(rest);
+      return pieces;
+    });
+  const chunks = [];
+  let current = '';
+  for (const clause of clauses) {
+    // A lone vocative ("Ground,", "Torre,") sticks to the next clause even if
+    // that runs a little past the merge size: a one-word utterance is clipped.
+    const limit = current.length < 18 ? max + 24 : max;
+    if (current && (current + ' ' + clause).length <= limit) {
+      current = `${current} ${clause}`;
+      continue;
+    }
+    if (current) chunks.push(current);
+    current = clause;
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+/**
+ * Prosody for one clause of a transmission: the pilot's own rate and pitch
+ * with a gentle downward pitch drift across the sentence (declination) and a
+ * small deterministic wobble per clause, so a long readback stops sounding like
+ * one flat robotic line.
+ *
+ * @param {string} key - Callsign.
+ * @param {{wake?: string, kind?: string}} [traits]
+ * @param {number} [partIndex] - Zero-based clause index.
+ * @param {number} [partCount] - Clauses in the transmission.
+ */
+export function deliveryProsody(key = '', traits = {}, partIndex = 0, partCount = 1) {
+  const base = pilotProsody(key, traits);
+  const h = hashKey(`${key || 'pilot'}:${partIndex}`);
+  const drift = partCount > 1 ? partIndex / (partCount - 1) : 0;
+  const round = (n) => Math.round(n * 1000) / 1000;
+  const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+  return {
+    rate: round(clamp(base.rate * (1 + (((h >>> 3) % 5) - 2) * 0.012), 0.86, 1.18)),
+    pitch: round(clamp(base.pitch * (1 - 0.035 * drift) + ((h % 5) - 2) * 0.006, 0.62, 1.35)),
+    volume: base.volume,
+  };
+}
+
+/**
+ * Breath between two clauses of one transmission, 110–219 ms, deterministic
+ * per callsign and clause.
+ *
+ * @param {string} key - Callsign.
+ * @param {number} [partIndex] - Index of the clause that just finished.
+ */
+export function partPauseMs(key = '', partIndex = 0) {
+  return 110 + (hashKey(`${key || 'pilot'}:pause:${partIndex}`) % 110);
 }
 
 /**
@@ -274,6 +394,7 @@ export class VoiceController {
     chooseTranscript = null,
     SpeechRecognition = globalThis.window?.SpeechRecognition || globalThis.window?.webkitSpeechRecognition || null,
     speechSynthesis = globalThis.window?.speechSynthesis || null,
+    Utterance = globalThis.SpeechSynthesisUtterance,
     navigatorObject = globalThis.navigator || null,
     audio = null,
   } = {}) {
@@ -289,12 +410,14 @@ export class VoiceController {
     this.browserLang = navigatorObject?.language || '';
     this.chooseTranscript = chooseTranscript || ((candidates) => candidates[0] || '');
     this.synth = speechSynthesis;
+    this.Utterance = Utterance;
     this.audio = audio === false ? null : (audio || new RadioAudio());
     this.recognition = SpeechRecognition ? new SpeechRecognition() : null;
     this.listening = false;
     this.ttsOn = true;
     this.speaking = false;
     this.queue = [];
+    this.partTimer = null;
     this.speechGuard = null;
     this.speechCursor = 0;
     this.toastTimer = null;
@@ -408,65 +531,113 @@ export class VoiceController {
     if (this.listening) this.stopMic();
     const spoken = phoneticSpeech(text, this.getLang());
     if (!spoken) return;
-    const Utterance = globalThis.SpeechSynthesisUtterance;
+    const Utterance = this.Utterance;
     if (!Utterance) return;
-    const utterance = new Utterance(spoken);
     const key = traits.key || voiceKeyFor(text);
     const lang = speechLocale(this.getLang(), this.browserLang);
-    const ranked = rankVoices(this.voices, this.getLang());
-    const voice = ranked.length ? ranked[pilotVoiceIndex(ranked.length, key)] : null;
-    if (voice) {
-      try {
-        utterance.voice = voice;
-      } catch {
-        // Some engines reject voice objects that are not theirs; fall back to
-        // the engine default rather than dropping the transmission.
+    // Cast inside the band of the most human voices the browser exposes; if it
+    // has none for the language, the engine default takes over.
+    const voice = castVoice(this.voices, this.getLang(), key);
+    const chunks = splitTransmission(spoken);
+    const parts = chunks.map((chunk, index) => {
+      const utterance = new Utterance(chunk);
+      if (voice) {
+        try {
+          utterance.voice = voice;
+        } catch {
+          // Some engines reject voice objects that are not theirs; fall back to
+          // the engine default rather than dropping the transmission.
+        }
       }
-    }
-    utterance.lang = lang;
-    const prosody = pilotProsody(key, traits);
-    utterance.rate = prosody.rate;
-    utterance.pitch = prosody.pitch;
-    utterance.volume = prosody.volume;
-    this.enqueue(utterance);
+      utterance.lang = lang;
+      const prosody = deliveryProsody(key, traits, index, chunks.length);
+      utterance.rate = prosody.rate;
+      utterance.pitch = prosody.pitch;
+      utterance.volume = prosody.volume;
+      return utterance;
+    });
+    this.enqueue({ parts, index: 0, key });
   }
 
   /**
-   * Queue one utterance. The radio only carries one transmission at a time, and
-   * stale chatter is dropped instead of piling up behind a busy frequency.
+   * Queue one transmission (one or more clauses spoken back to back). The
+   * radio only carries one transmission at a time, and stale chatter is
+   * dropped instead of piling up behind a busy frequency.
    */
-  enqueue(utterance) {
-    if (this.queue.length >= 3) this.queue.shift();
-    this.queue.push(utterance);
+  enqueue(transmission) {
+    if (!transmission?.parts?.length) return;
+    // Keep the transmission on the air plus the two newest ones waiting.
+    while (this.queue.length >= 3) {
+      this.queue.splice(this.speaking ? 1 : 0, 1);
+    }
+    this.queue.push(transmission);
     this.pump();
   }
 
+  /** Next thing on the frequency: first clause of the oldest transmission. */
   pump() {
-    if (!this.synth || this.speaking || !this.queue.length) return;
-    const utterance = this.queue.shift();
-    utterance.onend = () => this.finishSpeaking();
-    utterance.onerror = () => this.finishSpeaking();
+    if (!this.synth || this.speaking || this.partTimer || !this.queue.length) return;
+    const tx = this.queue[0];
+    if (tx.index >= tx.parts.length) {
+      this.endTransmission();
+      return;
+    }
+    const utterance = tx.parts[tx.index];
+    utterance.onend = () => this.finishPart();
+    utterance.onerror = () => this.finishPart();
     this.speaking = true;
-    this.audio?.squelch('open');
-    this.audio?.duck(true);
+    if (tx.index === 0) {
+      this.audio?.squelch('open');
+      this.audio?.duck(true);
+    }
     try {
       this.synth.speak(utterance);
     } catch {
-      this.finishSpeaking();
+      this.finishPart();
+      return;
     }
-    // Some engines never fire onend; never let one utterance wedge the queue.
+    // Some engines (or a fake in tests) end the utterance synchronously.
+    if (!this.speaking) return;
+    // Some engines never fire onend; never let one clause wedge the queue.
     if (this.speechGuard) clearTimeout(this.speechGuard);
-    this.speechGuard = setTimeout(() => this.finishSpeaking(), 15000);
+    const chars = String(utterance.text || '').length;
+    this.speechGuard = setTimeout(() => this.finishPart(), Math.min(20000, Math.max(5000, chars * 110 + 3000)));
   }
 
-  finishSpeaking() {
+  /** One clause ended: breathe briefly and speak the next, or key the mic off. */
+  finishPart() {
     if (!this.speaking) return;
     this.speaking = false;
     if (this.speechGuard) clearTimeout(this.speechGuard);
     this.speechGuard = null;
+    const tx = this.queue[0];
+    if (!tx) {
+      this.audio?.squelch('close');
+      this.audio?.duck(false);
+      return;
+    }
+    tx.index += 1;
+    if (tx.index >= tx.parts.length) {
+      this.endTransmission();
+      return;
+    }
+    if (this.partTimer) clearTimeout(this.partTimer);
+    this.partTimer = setTimeout(() => {
+      this.partTimer = null;
+      this.pump();
+    }, partPauseMs(tx.key, tx.index - 1));
+  }
+
+  /** Whole transmission done: close the squelch and leave a short gap. */
+  endTransmission() {
+    this.queue.shift();
     this.audio?.squelch('close');
     this.audio?.duck(false);
-    setTimeout(() => this.pump(), 120);
+    if (this.partTimer) clearTimeout(this.partTimer);
+    this.partTimer = setTimeout(() => {
+      this.partTimer = null;
+      this.pump();
+    }, 140);
   }
 
   /** Drop the queue and silence the radio (pause, mute, end of shift). */
@@ -474,7 +645,9 @@ export class VoiceController {
     this.queue = [];
     this.speaking = false;
     if (this.speechGuard) clearTimeout(this.speechGuard);
+    if (this.partTimer) clearTimeout(this.partTimer);
     this.speechGuard = null;
+    this.partTimer = null;
     this.audio?.duck(false);
     try {
       this.synth?.cancel();

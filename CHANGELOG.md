@@ -28,6 +28,16 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - TRACON phraseology: *maintain 180 knots*, *descend to 3000*, *cleared ILS
   approach runway 27*, *contact center 128.6*, *go around* + *going around*.
 - Quick-command labels and tutorial in Spanish follow the same wording.
+- Pilot voices sound more human: `castVoice` keeps every callsign inside the
+  band of the best-scoring natural voices the browser exposes (Edge *Online
+  (Natural)*, Apple Enhanced/Premium/Siri, Google network voices) and never
+  drops a pilot to legacy Windows SAPI, eSpeak or macOS novelty voices; the old
+  SAPI desktop voices no longer outrank neural ones.
+- Each transmission is spoken clause by clause at the commas with a 110–219 ms
+  breath between clauses, a gentle downward pitch drift and a small
+  deterministic per-clause wobble; the radio squelch opens and closes once per
+  transmission, and its length, level and filter vary slightly per keying with
+  a short carrier tail on close.
 - UI legibility pass: functional labels, badges, tab counts, panel headings and
   strip/radio metadata sit at 11 px (was 9–10 px) and body copy (radio log,
   hints, credit, debrief lists) at 12 px (was 10–11 px).
@@ -54,6 +64,10 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - `tests/phraseology.test.mjs`: canonical tower/TRACON phraseology, readbacks,
   spoken forms and the accepted ICAO/MGTAM/regional parser variants.
+- `tests/voice-audio.test.mjs`: `castVoice` picks inside the natural-voice band
+  and never falls back to eSpeak/SAPI/novelty voices; clause splitting,
+  declination drift and breath pauses; `tests/voice-controller.test.mjs` checks
+  the chunked queue and one squelch pair per transmission.
 - The parser keeps accepting the familiar regional variants (`alto antes de la
   pista`, `alinéese y espere`, `frustrada`, `autorizado para despegar`,
   `cancele el despegue`, `velocidad 180`).

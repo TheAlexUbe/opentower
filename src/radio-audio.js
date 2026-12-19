@@ -134,7 +134,8 @@ export class RadioAudio {
 
   /**
    * Push-to-talk noise burst: short and bright when the mic opens, softer when
-   * it closes. This is what makes text-to-speech read as a radio.
+   * it closes, with a little jitter so every keying sounds made by hand and
+   * not by a loop. This is what makes text-to-speech read as a radio.
    *
    * @param {'open'|'close'} kind
    */
@@ -142,22 +143,47 @@ export class RadioAudio {
     if (!this.enabled || !this.ready) return;
     try {
       const open = kind === 'open';
-      const duration = open ? 0.085 : 0.055;
-      const peak = open ? 0.16 : 0.1;
+      const jitter = 0.85 + Math.random() * 0.3;
+      const duration = (open ? 0.085 : 0.06) * jitter;
+      const peak = (open ? 0.16 : 0.1) * jitter;
       const now = this.ctx.currentTime;
       const source = this.ctx.createBufferSource();
       source.buffer = this.noise;
+      const offset = Math.random() * (NOISE_SECONDS - 0.3);
       const high = this.ctx.createBiquadFilter();
       high.type = 'highpass';
-      high.frequency.value = open ? 1200 : 1800;
+      high.frequency.value = open ? 1100 + Math.random() * 300 : 1700 + Math.random() * 300;
       const gain = this.ctx.createGain();
       gain.gain.setValueAtTime(0, now);
       gain.gain.linearRampToValueAtTime(peak, now + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       source.connect(high).connect(gain).connect(this.master);
-      source.start(now);
-      source.stop(now + duration + 0.02);
+      source.start(now, offset, duration + 0.03);
       if (open) this.click(now + 0.004);
+      else this.tail(now + duration);
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Carrier drop after the mic closes: a short banded hiss, slightly random. */
+  tail(at = 0) {
+    if (!this.enabled || !this.ready) return;
+    try {
+      const now = at || this.ctx.currentTime;
+      const source = this.ctx.createBufferSource();
+      source.buffer = this.noise;
+      const offset = Math.random() * (NOISE_SECONDS - 0.3);
+      const band = this.ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 1900 + Math.random() * 500;
+      band.Q.value = 0.7;
+      const gain = this.ctx.createGain();
+      const length = 0.05 + Math.random() * 0.05;
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
+      source.connect(band).connect(gain).connect(this.master);
+      source.start(now, offset, length + 0.02);
     } catch {
       // ignore
     }

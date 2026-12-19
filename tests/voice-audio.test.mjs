@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
-  scoreVoice, rankVoices, pilotVoiceIndex, pilotProsody, voiceKeyFor,
+  scoreVoice, rankVoices, castVoice, pilotVoiceIndex, pilotProsody, deliveryProsody,
+  splitTransmission, partPauseMs, phoneticSpeech, voiceKeyFor,
 } from '../src/voice.js';
 import { RadioAudio } from '../src/radio-audio.js';
 
@@ -47,6 +48,83 @@ for (const p of [heavy, light, pilotProsody('N930G')]) {
 }
 assert.deepEqual(pilotProsody('N930G', { wake: 'H' }), pilotProsody('N930G', { wake: 'H' }), 'prosody is deterministic');
 assert.notDeepEqual(pilotProsody('N930G'), pilotProsody('AMA560'), 'different pilots get different voices');
+
+// --- modern browser voice lists: human voices lead, robotic ones trail -----
+const edgeVoices = [
+  { name: 'Microsoft Aria Online (Natural) - English (United States)', lang: 'en-US', localService: false },
+  { name: 'Microsoft Guy Online (Natural) - English (United States)', lang: 'en-US', localService: false },
+  { name: 'Microsoft Davis Online (Natural) - English (United States)', lang: 'en-US', localService: false },
+  { name: 'Microsoft David - English (United States)', lang: 'en-US', localService: true },
+  { name: 'Microsoft Zira - English (United States)', lang: 'en-US', localService: true },
+  { name: 'English (America)+eSpeak', lang: 'en-US', localService: true },
+  { name: 'Bubbles', lang: 'en-US', localService: true },
+  { name: 'Microsoft Elvira Online (Natural) - Spanish (Spain)', lang: 'es-ES', localService: false },
+  { name: 'Microsoft Sabina - Spanish (Spain)', lang: 'es-ES', localService: true },
+];
+const edgeRanked = rankVoices(edgeVoices, 'en');
+assert.match(edgeRanked[0].name, /Online \(Natural\)/, 'Edge neural voices rank first');
+const naturalAt = edgeRanked.findIndex((v) => v.name.includes('Online (Natural)'));
+const davidAt = edgeRanked.findIndex((v) => v.name === 'Microsoft David - English (United States)');
+const bubblesAt = edgeRanked.findIndex((v) => v.name === 'Bubbles');
+assert.ok(davidAt > naturalAt, 'old SAPI desktop voices rank below Online (Natural)');
+assert.ok(bubblesAt > davidAt, 'macOS novelty voices rank last');
+assert.ok(
+  scoreVoice({ name: 'Samantha (Enhanced)', lang: 'en-US' }, 'en')
+    > scoreVoice({ name: 'Microsoft David - English (United States)', lang: 'en-US' }, 'en'),
+  'Enhanced Apple voice beats legacy SAPI',
+);
+
+// castVoice never leaves the band of the most human voices, for any callsign.
+for (const key of ['CMX123', 'N930G', 'AMA560', 'RGA41', 'CFX77', 'MTA9']) {
+  const chosen = castVoice(edgeVoices, 'en', key);
+  assert.ok(chosen && /Online \(Natural\)/.test(chosen.name), `${key} gets a natural voice (${chosen && chosen.name})`);
+}
+assert.equal(castVoice(edgeVoices, 'es', 'CMX123').name, 'Microsoft Elvira Online (Natural) - Spanish (Spain)');
+assert.equal(castVoice([{ name: 'Google français', lang: 'fr-FR' }], 'en', 'CMX123'), null, 'no voice for the radio language');
+assert.equal(castVoice(edgeVoices, 'en', 'CMX123').name, castVoice(edgeVoices, 'en', 'CMX123').name, 'casting is stable');
+const castNames = new Set(['CMX123', 'N930G', 'AMA560', 'RGA41', 'CFX77', 'MTA9', 'N172OT', 'RGA225']
+  .map((key) => castVoice(edgeVoices, 'en', key).name));
+assert.ok(castNames.size >= 2, 'pilots vary across the natural voices');
+// One good voice and nothing else: everyone shares it instead of a robotic one.
+const singleGood = [{ name: 'Google US English', lang: 'en-US', localService: false }, { name: 'English (America)+eSpeak', lang: 'en-US', localService: true }];
+for (const key of ['CMX123', 'N930G', 'AMA560']) {
+  assert.equal(castVoice(singleGood, 'en', key).name, 'Google US English');
+}
+
+// --- delivery: clause splitting, breath pauses and prosody drift ------------
+const spokenLine = phoneticSpeech('Ground, CMX123 at G1, ready to taxi with information Bravo.', 'en');
+assert.deepEqual(splitTransmission(spokenLine), [
+  'Ground, Charlie Mike Xray One Two Three at G1,',
+  'ready to taxi with information Bravo.',
+]);
+assert.deepEqual(splitTransmission('Ida al aire, CMX123.'), ['Ida al aire, CMX123.'], 'short line stays whole');
+assert.deepEqual(splitTransmission('   '), []);
+const longLine = splitTransmission('alpha bravo charlie delta echo foxtrot golf hotel india juliett kilo lima '.repeat(4), 30);
+assert.ok(longLine.length >= 2 && longLine.every((c) => c.length <= 90), 'a pathological clause breaks at words');
+assert.equal(longLine.join(' '), 'alpha bravo charlie delta echo foxtrot golf hotel india juliett kilo lima '.repeat(4).trim());
+// A vocative is never left alone as its own clipped utterance.
+const checkIn = phoneticSpeech('Torre, N930G en el punto de espera de la pista dos siete, listo para despegar.', 'es');
+assert.deepEqual(splitTransmission(checkIn), [
+  'Torre, November Nueve Tres Cero Golf en el punto de espera de la pista dos siete,',
+  'listo para despegar.',
+]);
+
+const first = deliveryProsody('CMX123', { wake: 'M' }, 0, 3);
+const last = deliveryProsody('CMX123', { wake: 'M' }, 2, 3);
+assert.ok(last.pitch < first.pitch, 'pitch drifts down across a transmission');
+assert.notDeepEqual(deliveryProsody('CMX123', {}, 0, 2), deliveryProsody('CMX123', {}, 1, 2), 'each clause wobbles');
+for (const key of ['CMX123', 'N930G', 'CFX77', 'RGA225']) {
+  for (const partIndex of [0, 1, 3]) {
+    const p = deliveryProsody(key, { wake: 'H' }, partIndex, 4);
+    assert.ok(p.rate >= 0.86 && p.rate <= 1.18, `rate stays in range (${p.rate})`);
+    assert.ok(p.pitch >= 0.62 && p.pitch <= 1.35, `pitch stays in range (${p.pitch})`);
+  }
+}
+assert.deepEqual(deliveryProsody('N930G', {}, 1, 2), deliveryProsody('N930G', {}, 1, 2), 'delivery is deterministic');
+const p1 = partPauseMs('CMX123', 0);
+assert.ok(p1 >= 110 && p1 <= 219, `pause is a short breath (${p1} ms)`);
+assert.equal(p1, partPauseMs('CMX123', 0), 'pause is deterministic');
+assert.notEqual(partPauseMs('CMX123', 0), partPauseMs('CMX123', 1), 'breath varies by clause');
 
 // --- speaker key ------------------------------------------------------------
 assert.equal(voiceKeyFor('Taxi to runway zero nine via alpha, RGA41.'), 'RGA41');
